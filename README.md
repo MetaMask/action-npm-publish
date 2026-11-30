@@ -5,21 +5,11 @@ This is a GitHub action that handles publishing to NPM for a project that repres
 - With `dry-run: true`, the action packs the packages that were released in the commit into tarballs with `yarn pack`, uploads the tarballs as an artifact, and reports what would be published.
 - With `dry-run: false`, the action downloads those tarballs and publishes them as they are, in a job that needs no checkout and no Yarn.
 
-A package whose version is already published is skipped.
-
 ## Requirements
 
 The job with the dry run needs the project checked out and built, **Yarn 4.16.0 or higher**, and the `node-modules` linker (`nodeLinker: node-modules`). The file `node_modules/.yarn-state.yml` must be present, which is generated when installing dependencies. The job that publishes needs neither a checkout nor Yarn.
 
 This action depends upon the action `slackapi/slack-github-action@007b2c3c751a190b6f0f040e47ed024deaa72844`. This action is authored by a Marketplace "verified creator". If your repository or organization restricts which actions can be used and does not allow Marketplace verified creators by default, ensure that this action is listed as an allowed action.
-
-## Which packages are released
-
-A package is released when its `version` in the commit differs from its version in the commit before the push (`github.event.before`), which includes new packages. Private packages and packages with version `0.0.0` are skipped. This uses the Git history instead of what is published on npm, so a release doesn't include packages that an earlier release commit already released.
-
-A push of several commits releases every package that was bumped in any of them. For the first push of a branch and for events other than a push, the parent of the commit is used. The action fetches the commit if it isn't available, using the token of the workflow (which needs the `contents: read` permission). The dry run fails if no package is released, or if the commit can't be fetched. It never packs all packages as a fallback.
-
-Because the selection only looks at the commits in the push, packages from a release that failed to publish aren't included in the next release. Re-run the failed workflow instead, which publishes the same tarballs. A force push makes `github.event.before` the old tip of the branch, which defeats the selection.
 
 ## Security
 
@@ -57,11 +47,17 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      build-output-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: MetaMask/action-checkout-and-setup@v3
+        with:
+          is-high-risk-environment: true
+          persist-credentials: false
       - run: yarn install --immutable
       - run: yarn build
-      - uses: actions/upload-artifact@v7
+      - id: upload
+        uses: actions/upload-artifact@v7
         with:
           name: build-output
           include-hidden-files: true
@@ -77,10 +73,16 @@ jobs:
     outputs:
       checksums: ${{ steps.dry-run.outputs.checksums }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: MetaMask/action-checkout-and-setup@v3
+        with:
+          is-high-risk-environment: true
+          persist-credentials: false
+          skip-install: true
+      # Download by ID, so that an artifact that replaced it under the same name
+      # isn't used.
       - uses: actions/download-artifact@v8
         with:
-          name: build-output
+          artifact-ids: ${{ needs.build.outputs.build-output-id }}
           path: ${{ runner.temp }}/build-output
       - name: Restore the build output
         run: |
