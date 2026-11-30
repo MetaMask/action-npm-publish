@@ -183,6 +183,65 @@ test('warns about new packages at the top of the job summary', async (tapzero) =
   tapzero.equal(stdout.includes('::warning::'), true);
 });
 
+test('reports the files that changed since the latest version', async (tapzero) => {
+  const directory = await createDirectory();
+  await createTarball(directory, { name: 'old-package', version: '1.0.0' });
+  const summary = path.join(await createDirectory(), 'summary.md');
+
+  const { code, stdout } = await run(
+    'publish.sh',
+    {
+      TARBALLS_DIRECTORY: directory,
+      GITHUB_STEP_SUMMARY: summary,
+      DRY_RUN: 'true',
+      PUBLISH_NPM_TAG: 'latest',
+    },
+    getFakeNpm(true),
+  );
+
+  const contents = await readFile(summary, 'utf8');
+  const diff = await readFile(path.join(directory, 'old-package.diff'), 'utf8');
+
+  tapzero.equal(code, 0);
+  // The files are sorted by path, with their status.
+  tapzero.equal(
+    stdout.includes('! dist/index.js\n+ dist/new.js\n- dist/old.js'),
+    true,
+  );
+  tapzero.equal(contents.includes('```diff\n! dist/index.js\n'), true);
+  tapzero.equal(contents.includes('<summary>Files (1)</summary>'), true);
+  tapzero.equal(
+    contents.includes(
+      '<summary>Files changed since <code>0.9.0</code> (1 added, 1 modified, 1 deleted)</summary>',
+    ),
+    true,
+  );
+  tapzero.equal(diff.includes('+++ b/dist/index.js'), true);
+});
+
+test('does not compare packages that have not been published before', async (tapzero) => {
+  const directory = await createDirectory();
+  await createTarball(directory, { name: 'new-package', version: '1.0.0' });
+  const summary = path.join(await createDirectory(), 'summary.md');
+
+  const { code } = await run(
+    'publish.sh',
+    {
+      TARBALLS_DIRECTORY: directory,
+      GITHUB_STEP_SUMMARY: summary,
+      DRY_RUN: 'true',
+      PUBLISH_NPM_TAG: 'latest',
+    },
+    getFakeNpm(false),
+  );
+
+  const contents = await readFile(summary, 'utf8');
+
+  tapzero.equal(code, 0);
+  tapzero.equal(contents.includes('there are no changes to show'), true);
+  tapzero.equal(contents.includes('Files changed since'), false);
+});
+
 test('does not warn about packages that have been published before', async (tapzero) => {
   const directory = await createDirectory();
   await createTarball(directory, { name: 'old-package', version: '1.0.0' });

@@ -124,20 +124,6 @@ runs:
         DRY_RUN: ${{ inputs.dry-run }}
         GITHUB_TOKEN: ${{ github.token }}
 
-    - name: Install `pkdiff`
-      id: install-pkdiff
-      if: inputs.dry-run == 'true'
-      shell: bash
-      run: npm i -g pkdiff@2.0.1 --ignore-scripts
-
-    - name: Generate package diff report
-      id: generate-report
-      shell: bash
-      if: inputs.dry-run == 'true'
-      run: ${{ github.action_path }}/scripts/report.sh
-      env:
-        TARBALLS_DIRECTORY: ${{ runner.temp }}/npm-tarballs
-
     - name: Upload package report artifact
       id: upload-artifact
       if: inputs.dry-run == 'true'
@@ -146,7 +132,7 @@ runs:
         name: ${{ inputs.artifact-name }}-report
         path: |
           ${{ runner.temp }}/npm-tarballs/*.tgz
-          ${{ runner.temp }}/npm-tarballs/*.html
+          ${{ runner.temp }}/npm-tarballs/*.diff
 
     - name: Generate Slack message
       shell: bash

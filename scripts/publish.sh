@@ -20,7 +20,8 @@
 # private and have a version, from a checkout with the manifests from Git.
 #
 # Packages that are not published, because of a dry run, are reported for
-# review instead: the checksum and the list of files in each tarball.
+# review instead: the checksum, the files in each tarball, and the files that
+# changed since the latest published version.
 
 set -e
 set -o pipefail
@@ -41,13 +42,40 @@ read_manifest() {
   tar -xzOf "$1" package/package.json | jq --raw-output "$2"
 }
 
-# Succeeds if the package (`$1`) has never been published. Note that we're
-# `cd`ing into /tmp before running `npm view` to avoid any issues with Corepack
-# detecting Yarn.
+# Runs `npm` with the arguments. Note that we're `cd`ing into /tmp before
+# running `npm` to avoid any issues with Corepack detecting Yarn.
+run_npm() {
+  (cd /tmp && npm "$@")
+}
+
+# Prints the latest published version of a package (`$1`), or nothing if it has
+# never been published.
+get_latest_version() {
+  (run_npm view "$1" --workspaces false --json 2>/dev/null | jq --raw-output '.version // empty') || true
+}
+
+# Succeeds if the package (`$1`) has never been published.
 is_new_package() {
-  local published_version
-  published_version="$(cd /tmp && npm view "$1" --workspaces false --json 2>/dev/null | jq --raw-output '.version // empty' || echo "")"
-  [[ -z "$published_version" ]]
+  [[ -z "$(get_latest_version "$1")" ]]
+}
+
+# Appends a collapsed section to the job summary, with a title (`$1`, which may
+# contain HTML) and a code block with the contents (`$2`), optionally with a
+# language for syntax highlighting (`$3`).
+add_summary_details() {
+  if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
+    {
+      echo "<details>"
+      echo "<summary>$1</summary>"
+      echo
+      echo "\`\`\`${3:-}"
+      echo "$2"
+      echo '```'
+      echo
+      echo "</details>"
+      echo
+    } >> "$GITHUB_STEP_SUMMARY"
+  fi
 }
 
 # Prints what is released (`name@version` for each package in the arguments), to
@@ -96,6 +124,78 @@ report_release() {
   fi
 }
 
+# Prints the files in a diff from `npm diff` (`$1`), sorted by path, each with
+# its status: `+` if it was added, `-` if it was deleted, and `!` if it was
+# modified. In a `diff` code block, GitHub shows these lines in green, red, and
+# orange.
+list_changes() {
+  # The path is the first half of "<path> b/<path>", which starts after the 13
+  # characters of "diff --git a/".
+  awk '
+    function flush() { if (path != "") print status, path }
+    /^diff --git a\// { flush(); path = substr($0, 14, (length($0) - 16) / 2); status = "!" }
+    /^new file mode/ { status = "+" }
+    /^deleted file mode/ { status = "-" }
+    END { flush() }
+  ' "$1" | sort -k 2
+}
+
+# Compares a package that is not published to its latest published version with
+# `npm diff`, and prints the files that were added, modified, or deleted to the
+# log and to the job summary. The full diff is written next to the tarball as
+# `<name>-<version>.diff`, and uploaded with the report of the dry run. The
+# comparison is only for review, so if it fails (e.g., because of a network
+# error), there is a warning instead of an error.
+report_changes() {
+  local tarball="$1"
+  local name="$2"
+  local version="$3"
+  local diff_path="${tarball%.tgz}.diff"
+
+  local latest_version
+  latest_version="$(get_latest_version "$name")"
+
+  if [[ -z "$latest_version" ]]; then
+    if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
+      printf -- 'This package has not been published before, so there are no changes to show.\n\n' >> "$GITHUB_STEP_SUMMARY"
+    fi
+    return
+  fi
+
+  if ! run_npm diff --ignore-scripts --diff="${name}@${latest_version}" --diff="$tarball" > "$diff_path"; then
+    rm -f "$diff_path"
+    echo "::warning::${name}@${version} could not be compared to ${latest_version}."
+    if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
+      printf -- "This package could not be compared to \`%s\`.\n\n" "$latest_version" >> "$GITHUB_STEP_SUMMARY"
+    fi
+    return
+  fi
+
+  local files
+  files="$(list_changes "$diff_path")"
+
+  local added
+  local modified
+  local deleted
+  added="$(grep -c '^+ ' <<< "$files" || true)"
+  modified="$(grep -c '^! ' <<< "$files" || true)"
+  deleted="$(grep -c '^- ' <<< "$files" || true)"
+
+  local counts="${added} added, ${modified} modified, ${deleted} deleted"
+
+  echo "::group::Files changed in ${name}@${version} since ${latest_version} (${counts})"
+  echo "$files"
+  echo "::endgroup::"
+
+  if [[ -z "$files" ]]; then
+    if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
+      printf -- "No files changed since \`%s\`.\n\n" "$latest_version" >> "$GITHUB_STEP_SUMMARY"
+    fi
+  else
+    add_summary_details "Files changed since <code>${latest_version}</code> (${counts})" "$files" diff
+  fi
+}
+
 # Prints the contents of a package that is not published, so they can be
 # reviewed: the checksum and integrity of the tarball, and the files in it, to
 # the log and to the job summary.
@@ -136,16 +236,8 @@ report_package() {
   echo "$files"
   echo "::endgroup::"
 
-  if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
-    {
-      echo "#### Files (${count})"
-      echo
-      echo '```'
-      echo "$files"
-      echo '```'
-      echo
-    } >> "$GITHUB_STEP_SUMMARY"
-  fi
+  add_summary_details "Files (${count})" "$files"
+  report_changes "$tarball" "$name" "$version"
 }
 
 shopt -s nullglob
@@ -245,9 +337,8 @@ for tarball in "${pending_tarballs[@]}"; do
   # Unset the auth token and use an empty user configuration, because a token
   # can interfere with OIDC publishing (see #123).
   (
-    cd /tmp
-    env -u NODE_AUTH_TOKEN npm_config_userconfig=/dev/null \
-      npm stage publish "$tarball" "${flags[@]}"
+    unset NODE_AUTH_TOKEN
+    npm_config_userconfig=/dev/null run_npm stage publish "$tarball" "${flags[@]}"
   )
 
   echo "::endgroup::"
