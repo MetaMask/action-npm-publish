@@ -57,7 +57,7 @@ report_release() {
   local list
   printf -v list '%s, ' "${packages[@]}"
   if [[ "$DRY_RUN" = "true" ]]; then
-    echo "Notice: Dry run of ${#packages[@]} package(s), ${list%, }."
+    echo "Notice: Dry run of ${#packages[@]} package(s): ${list%, }."
   else
     echo "Notice: Publishing ${#packages[@]} package(s): ${list%, }."
   fi
