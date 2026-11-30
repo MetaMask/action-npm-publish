@@ -119,6 +119,78 @@ report_release() {
   fi
 }
 
+# Prints the files in a diff from `npm diff` (`$1`), sorted by path, each with
+# its status: `+` if it was added, `-` if it was deleted, and `!` if it was
+# modified. In a `diff` code block, GitHub shows these lines in green, red, and
+# orange.
+list_changes() {
+  # The path is the first half of "<path> b/<path>", which starts after the 13
+  # characters of "diff --git a/".
+  awk '
+    function flush() { if (path != "") print status, path }
+    /^diff --git a\// { flush(); path = substr($0, 14, (length($0) - 16) / 2); status = "!" }
+    /^new file mode/ { status = "+" }
+    /^deleted file mode/ { status = "-" }
+    END { flush() }
+  ' "$1" | sort -k 2
+}
+
+# Compares a package that is not published to its latest published version with
+# `npm diff`, and prints the files that were added, modified, or deleted to the
+# log and to the job summary. The full diff is written next to the tarball as
+# `<name>-<version>.diff`, and uploaded with the report of the dry run. The
+# comparison is only for review, so if it fails (e.g., because of a network
+# error), there is a warning instead of an error.
+report_changes() {
+  local tarball="$1"
+  local name="$2"
+  local version="$3"
+  local diff_path="${tarball%.tgz}.diff"
+
+  local latest
+  latest="$(get_latest_version "$name")"
+
+  if [[ -z "$latest" ]]; then
+    if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
+      printf -- 'This package has not been published before, so there are no changes to show.\n\n' >> "$GITHUB_STEP_SUMMARY"
+    fi
+    return
+  fi
+
+  if ! (cd /tmp && npm diff --ignore-scripts --diff="${name}@${latest}" --diff="$tarball") > "$diff_path"; then
+    rm -f "$diff_path"
+    echo "::warning::${name}@${version} could not be compared to ${latest}."
+    if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
+      printf -- "This package could not be compared to \`%s\`.\n\n" "$latest" >> "$GITHUB_STEP_SUMMARY"
+    fi
+    return
+  fi
+
+  local files
+  files="$(list_changes "$diff_path")"
+
+  local added
+  local modified
+  local deleted
+  added="$(grep -c '^+ ' <<< "$files" || true)"
+  modified="$(grep -c '^! ' <<< "$files" || true)"
+  deleted="$(grep -c '^- ' <<< "$files" || true)"
+
+  local counts="${added} added, ${modified} modified, ${deleted} deleted"
+
+  echo "::group::Files changed in ${name}@${version} since ${latest} (${counts})"
+  echo "$files"
+  echo "::endgroup::"
+
+  if [[ -z "$files" ]]; then
+    if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
+      printf -- "No files changed since \`%s\`.\n\n" "$latest" >> "$GITHUB_STEP_SUMMARY"
+    fi
+  else
+    summary_details "Files changed since <code>${latest}</code> (${counts})" "$files" diff
+  fi
+}
+
 # Prints the contents of a package that is not published, so they can be
 # reviewed: the checksum and integrity of the tarball, and the files in it, to
 # the log and to the job summary.
@@ -161,76 +233,6 @@ report_package() {
 
   summary_details "Files (${count})" "$files"
   report_changes "$tarball" "$name" "$version"
-}
-
-# Compares a package that is not published to its latest published version with
-# `npm diff`, and prints the files that were added, modified, or deleted to the
-# log and to the job summary. The full diff is written next to the tarball as
-# `<name>-<version>.diff`, and uploaded with the report of the dry run. The
-# comparison is only for review, so if it fails (e.g., because of a network
-# error), there is a warning instead of an error.
-report_changes() {
-  local tarball="$1"
-  local name="$2"
-  local version="$3"
-  local diff_path="${tarball%.tgz}.diff"
-
-  local latest
-  latest="$(get_latest_version "$name")"
-
-  if [[ -z "$latest" ]]; then
-    if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
-      printf -- 'This package has not been published before, so there are no changes to show.\n\n' >> "$GITHUB_STEP_SUMMARY"
-    fi
-    return
-  fi
-
-  if ! (cd /tmp && npm diff --ignore-scripts --diff="${name}@${latest}" --diff="$tarball") > "$diff_path"; then
-    rm -f "$diff_path"
-    echo "::warning::${name}@${version} could not be compared to ${latest}."
-    if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
-      printf -- "This package could not be compared to \`%s\`.\n\n" "$latest" >> "$GITHUB_STEP_SUMMARY"
-    fi
-    return
-  fi
-
-  local files
-  files="$(list_changes "$diff_path")"
-
-  local added modified deleted
-  added="$(grep -c '^+ ' <<< "$files" || true)"
-  modified="$(grep -c '^! ' <<< "$files" || true)"
-  deleted="$(grep -c '^- ' <<< "$files" || true)"
-
-  local counts="${added} added, ${modified} modified, ${deleted} deleted"
-
-  echo "::group::Files changed in ${name}@${version} since ${latest} (${counts})"
-  echo "$files"
-  echo "::endgroup::"
-
-  if [[ -z "$files" ]]; then
-    if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
-      printf -- "No files changed since \`%s\`.\n\n" "$latest" >> "$GITHUB_STEP_SUMMARY"
-    fi
-  else
-    summary_details "Files changed since <code>${latest}</code> (${counts})" "$files" diff
-  fi
-}
-
-# Prints the files in a diff from `npm diff` (`$1`), sorted by path, each with
-# its status: `+` if it was added, `-` if it was deleted, and `!` if it was
-# modified. In a `diff` code block, GitHub shows these lines in green, red, and
-# orange.
-list_changes() {
-  # The path is the first half of "<path> b/<path>", which starts after the 13
-  # characters of "diff --git a/".
-  awk '
-    function flush() { if (path != "") print status, path }
-    /^diff --git a\// { flush(); path = substr($0, 14, (length($0) - 16) / 2); status = "!" }
-    /^new file mode/ { status = "+" }
-    /^deleted file mode/ { status = "-" }
-    END { flush() }
-  ' "$1" | sort -k 2
 }
 
 shopt -s nullglob
