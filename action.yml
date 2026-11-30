@@ -12,18 +12,18 @@ inputs:
   slack-webhook-url:
     description: 'Slack Webhook URL'
     required: false
-  icon-url:
+  slack-icon-url:
     description: 'Url to the avatar used for the bot in Slack'
     required: false
     default: 'https://raw.githubusercontent.com/MetaMask/action-npm-publish/main/robo.png'
-  username:
+  slack-username:
     description: 'The name of the bot as it appears on Slack'
     required: false
     default: 'MetaMask bot'
-  subteam:
+  slack-subteam:
     description: 'Use this if you want to ping a subteam of individuals on Slack using @'
     required: false
-  channel:
+  slack-channel:
     description: 'The Slack channel to post in'
     required: false
   dry-run:
@@ -232,10 +232,10 @@ runs:
       env:
         GITHUB_TOKEN: ${{ github.token }}
         JOB_ID: ${{ job.check_run_id }}
-        SLACK_SUBTEAM: ${{ inputs.subteam }}
-        SLACK_ICON_URL: ${{ inputs.icon-url }}
-        SLACK_USERNAME: ${{ inputs.username }}
-        SLACK_CHANNEL: ${{ inputs.channel }}
+        SLACK_SUBTEAM: ${{ inputs.slack-subteam }}
+        SLACK_ICON_URL: ${{ inputs.slack-icon-url }}
+        SLACK_USERNAME: ${{ inputs.slack-username }}
+        SLACK_CHANNEL: ${{ inputs.slack-channel }}
         SLACK_PAYLOAD_PATH: ${{ runner.temp }}/slack-payload.json
 
     - name: Post to Slack
