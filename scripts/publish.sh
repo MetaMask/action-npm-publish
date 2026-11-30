@@ -332,7 +332,7 @@ for tarball in "${pending_tarballs[@]}"; do
   echo "::group::Publishing ${name}@${version}"
 
   flags=(--tag "$PUBLISH_NPM_TAG" --ignore-scripts --registry "$registry")
-  [[ "$PROVENANCE" = "true" && "$REPOSITORY_VISIBILITY" = "public" ]] && flags+=(--provenance)
+  [[ "$REPOSITORY_VISIBILITY" = "public" ]] && flags+=(--provenance)
 
   # Unset the auth token and use an empty user configuration, because a token
   # can interfere with OIDC publishing (see #123).

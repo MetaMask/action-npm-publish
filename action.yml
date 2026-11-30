@@ -5,10 +5,6 @@ inputs:
     description: 'The npm tag to publish to. Defaults to "latest".'
     required: false
     default: 'latest'
-  provenance:
-    description: 'Whether to include provenance information in the package. Must be disabled for private repositories. Defaults to "true".'
-    required: false
-    default: 'true'
   slack-webhook-url:
     description: 'Slack Webhook URL'
     required: false
@@ -57,11 +53,6 @@ runs:
           exit 1
         fi
 
-        if [[ "$PROVENANCE" != "true" && "$PROVENANCE" != "false" ]]; then
-          echo "::error::'provenance' must be set to \"true\" or \"false\"."
-          exit 1
-        fi
-
         if [[ ! "$NPM_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
           echo "::error::'npm-tag' is not a valid tag."
           exit 1
@@ -73,7 +64,6 @@ runs:
         fi
       env:
         DRY_RUN: ${{ inputs.dry-run }}
-        PROVENANCE: ${{ inputs.provenance }}
         NPM_TAG: ${{ inputs.npm-tag }}
         ARTIFACT_ID: ${{ inputs.artifact-id }}
 
@@ -120,7 +110,6 @@ runs:
         YARN_IGNORE_PATH: '1'
         TARBALLS_DIRECTORY: ${{ runner.temp }}/npm-tarballs
         PUBLISH_NPM_TAG: ${{ inputs.npm-tag }}
-        PROVENANCE: ${{ inputs.provenance }}
         REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
         DRY_RUN: ${{ inputs.dry-run }}
         GITHUB_TOKEN: ${{ github.token }}
