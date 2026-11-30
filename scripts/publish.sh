@@ -5,15 +5,16 @@
 # repository runs: the tarballs are published as they are with
 # `npm stage publish --ignore-scripts`.
 #
-# The tarballs come from another job, so they are only published if:
+# The tarballs come from another job. The action downloads them by the ID of the
+# artifact that the dry run uploaded them to, so they are the tarballs that the
+# dry run packed. They are only published if:
 #
-# 1. They are exactly the tarballs that the dry run packed: the output of
-#    `list-tarballs.sh` for the directory is the same as `$CHECKSUMS`, which is
-#    required when publishing. A tarball that was added, removed, or replaced
-#    after the dry run fails the publish.
-# 2. They don't change where they are published to: `publishConfig` may only
+# 1. They don't change where they are published to: `publishConfig` may only
 #    set `access` and `registry`, and `registry` must be
 #    `https://registry.npmjs.org`.
+# 2. The name and the version match a conservative pattern (narrower than what
+#    npm accepts), because they are printed to the log and to the job summary,
+#    so they can't have whitespace or control characters.
 #
 # Nothing else is checked. The dry run only packs packages that are not
 # private and have a version, from a checkout with the manifests from Git.
@@ -29,6 +30,8 @@ if [ "$RUNNER_DEBUG" = "1" ]; then
 fi
 
 registry="https://registry.npmjs.org/"
+name_pattern='^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$'
+version_pattern='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
 
 script_path=$( cd "$(dirname "${BASH_SOURCE[0]}")" ; pwd -P )
 directory="$(cd "${TARBALLS_DIRECTORY:?}" && pwd -P)"
@@ -156,37 +159,23 @@ fi
 has_invalid_tarballs="false"
 
 for tarball in "${tarballs[@]}"; do
-  if ! tar -xzOf "$tarball" package/package.json | jq --exit-status '
-    (.publishConfig // {}) | type == "object"
+  if ! tar -xzOf "$tarball" package/package.json | jq --exit-status \
+    --arg name_pattern "$name_pattern" \
+    --arg version_pattern "$version_pattern" '
+    (.name | type == "string" and test($name_pattern))
+    and (.version | type == "string" and test($version_pattern))
+    and ((.publishConfig // {}) | type == "object"
       and (keys - ["access", "registry"] | length == 0)
-      and ((.registry // "https://registry.npmjs.org/") | IN("https://registry.npmjs.org", "https://registry.npmjs.org/"))
+      and ((.registry // "https://registry.npmjs.org/") | IN("https://registry.npmjs.org", "https://registry.npmjs.org/")))
   ' > /dev/null; then
-    echo "::error::$(basename "$tarball") can't be published. It needs a \"package/package.json\", and \"publishConfig\" may only set \"access\" and \"registry\" (to \"https://registry.npmjs.org\")."
+    # The file name has the name of the package, so it is quoted.
+    echo "::error::A tarball can't be published: $(printf '%q' "$(basename "$tarball")"). It needs a \"package/package.json\" with a valid name and version, and \"publishConfig\" may only set \"access\" and \"registry\" (to \"https://registry.npmjs.org\")."
     has_invalid_tarballs="true"
   fi
 done
 
 if [[ "$has_invalid_tarballs" = "true" ]]; then
   exit 1
-fi
-
-# The tarballs must be the ones that the dry run packed. The expected list is
-# compared sorted and without blank lines, so that the way the value was passed
-# (e.g., with a trailing newline) doesn't matter.
-if [[ -z "${CHECKSUMS//[[:space:]]/}" ]]; then
-  if [[ "$DRY_RUN" = "false" ]]; then
-    echo "::error::'checksums' is required to publish. Pass the \`checksums\` output of the dry run."
-    exit 1
-  fi
-else
-  expected="$(grep -v '^[[:space:]]*$' <<< "$CHECKSUMS" | LC_ALL=C sort)"
-  actual="$("$script_path/list-tarballs.sh" "$directory")"
-
-  if [[ "$actual" != "$expected" ]]; then
-    echo "::error::The tarballs are not the tarballs that were packed in the dry run."
-    diff <(echo "$expected") <(echo "$actual") || true
-    exit 1
-  fi
 fi
 
 # Find the packages that need to be published, and which of them have never been

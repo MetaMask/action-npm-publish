@@ -29,18 +29,18 @@ inputs:
   dry-run:
     description: 'Whether to do a dry run. A dry run packs the packages that changed in the commit, uploads the tarballs as an artifact, and reports what would be published. Without a dry run, the action publishes the tarballs from that artifact, and needs no checkout and no Yarn. Must be "true" or "false".'
     required: true
-  checksums:
-    description: 'The `checksums` output of the dry run. Required if `dry-run` is "false": the action only publishes the tarballs that the dry run packed.'
+  artifact-id:
+    description: 'The `artifact-id` output of the dry run. Required if `dry-run` is "false": the action only publishes the tarballs in that artifact.'
     required: false
   artifact-name:
-    description: 'The name of the artifact that the dry run uploads the tarballs to, and that is published without a dry run. Defaults to "npm-tarballs".'
+    description: 'The name of the artifact that the dry run uploads the tarballs to. Defaults to "npm-tarballs".'
     required: false
     default: 'npm-tarballs'
 
 outputs:
-  checksums:
-    description: 'The tarballs that the dry run packed, one per line, as `<name>@<version> <integrity>`. Pass it to the action that publishes, as the `checksums` input.'
-    value: ${{ steps.pack.outputs.checksums }}
+  artifact-id:
+    description: 'The ID of the artifact that the dry run uploaded the tarballs to. Pass it to the action that publishes, as the `artifact-id` input.'
+    value: ${{ steps.upload.outputs.artifact-id }}
 
 runs:
   using: 'composite'
@@ -64,6 +64,7 @@ runs:
         GITHUB_TOKEN: ${{ github.token }}
 
     - name: Upload tarballs
+      id: upload
       if: inputs.dry-run == 'true'
       uses: actions/upload-artifact@v7
       with:
@@ -72,11 +73,22 @@ runs:
         path: ${{ runner.temp }}/npm-tarballs/*.tgz
         if-no-files-found: error
 
+    - name: Check the artifact ID
+      if: inputs.dry-run != 'true'
+      shell: bash
+      run: |
+        if [[ ! "$ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
+          echo "::error::'artifact-id' is required to publish. Pass the \`artifact-id\` output of the dry run."
+          exit 1
+        fi
+      env:
+        ARTIFACT_ID: ${{ inputs.artifact-id }}
+
     - name: Download tarballs
       if: inputs.dry-run != 'true'
       uses: actions/download-artifact@v8
       with:
-        name: ${{ inputs.artifact-name }}
+        artifact-ids: ${{ inputs.artifact-id }}
         path: ${{ runner.temp }}/npm-tarballs
 
     - name: Run main publish script
@@ -85,7 +97,6 @@ runs:
       run: ${{ github.action_path }}/scripts/main.sh
       env:
         TARBALLS_DIRECTORY: ${{ runner.temp }}/npm-tarballs
-        CHECKSUMS: ${{ inputs.checksums }}
         PUBLISH_NPM_TAG: ${{ inputs.npm-tag }}
         PROVENANCE: ${{ inputs.provenance }}
         REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}

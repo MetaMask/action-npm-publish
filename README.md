@@ -22,10 +22,7 @@ Yarn runs code from the repository: plugins, `yarnPath` releases, and lifecycle 
 
 Sanitising is not a boundary against code that already ran in the same job: a build step can change environment variables, `PATH`, and the files of this action. Run the dry run in a job that did not run the build, as in the [example](#publish-with-oidc) below. The build job only uploads `node_modules/.yarn-state.yml` and `packages/*/dist`, and the dry-run job downloads that artifact by its ID. The artifact can then only add files to those paths in the checkout, and not overwrite the manifests. If the build job uploads more, e.g., `packages`, restore only the paths that the packages need instead.
 
-The job that publishes runs no code from the repository. It only publishes tarballs that:
-
-- Are exactly the tarballs that the dry run packed. The `checksums` output of the dry run lists the name, version, and SHA-512 of each tarball, and the action fails if a tarball was added, removed, or replaced since.
-- Only set `access` and `registry` in `publishConfig`, and `registry` is `https://registry.npmjs.org`.
+The job that publishes runs no code from the repository. It downloads the tarballs by the ID of the artifact that the dry run uploaded them to (the `artifact-id` output of the dry run), so they are the tarballs that were packed, and not ones that replaced them under the same name. It only publishes tarballs that only set `access` and `registry` in `publishConfig`, where `registry` is `https://registry.npmjs.org`.
 
 It doesn't check anything else in the tarballs. The dry run only packs packages that aren't private and have a version, and it packs them with the manifests from Git, as long as it runs in a job that did not run the build.
 
@@ -39,7 +36,7 @@ If you're in a hurry, take a look at the [`publish-release` workflow](https://gi
 
 OIDC is the only supported authentication method. Grant the job that publishes the `id-token: write` permission, and configure each package on npm to trust the workflow. The packages are published with `--provenance` (for public repositories) and `--staged`, so they must be approved on npm before they are published.
 
-The dry run and the publish are separate jobs. Pass the `checksums` output of the dry run to the job that publishes:
+The dry run and the publish are separate jobs. Pass the `artifact-id` output of the dry run to the job that publishes:
 
 ```yaml
 jobs:
@@ -71,7 +68,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      checksums: ${{ steps.dry-run.outputs.checksums }}
+      artifact-id: ${{ steps.dry-run.outputs.artifact-id }}
     steps:
       - uses: MetaMask/action-checkout-and-setup@v3
         with:
@@ -97,7 +94,7 @@ jobs:
       - uses: MetaMask/action-npm-publish@v8
         with:
           dry-run: false
-          checksums: ${{ needs.dry-run.outputs.checksums }}
+          artifact-id: ${{ needs.dry-run.outputs.artifact-id }}
 ```
 
 ### Initial publish
@@ -114,7 +111,7 @@ In dry run mode, nothing is published. The action packs the packages, uploads th
 - The job summary shows the checksum and the integrity of each tarball, and the log and the job summary list the files in each tarball.
 - A report with the diffs between each package and its latest published version is uploaded as an artifact.
 
-OIDC is not necessary, and packages that haven't been published before are allowed. Without a dry run, the action downloads the artifact with the same `artifact-name`, and fails if it doesn't exist.
+OIDC is not necessary, and packages that haven't been published before are allowed. Without a dry run, the action downloads the artifact with the ID in `artifact-id`, and fails if there is no such artifact.
 
 ### Slack announce
 
@@ -126,7 +123,7 @@ The absolute minimum configuration for this is:
 - uses: MetaMask/action-npm-publish@v8
   with:
     dry-run: false
-    checksums: ${{ needs.dry-run.outputs.checksums }}
+    artifact-id: ${{ needs.dry-run.outputs.artifact-id }}
     slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
 ```
 
@@ -143,7 +140,7 @@ example:
 - uses: MetaMask/action-npm-publish@v8
   with:
     dry-run: false
-    checksums: ${{ needs.dry-run.outputs.checksums }}
+    artifact-id: ${{ needs.dry-run.outputs.artifact-id }}
     slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
     icon-url: https://ricky.codes/me.jpg
     username: rickybot
@@ -162,9 +159,9 @@ You can read more about these option in the [API](#API) section below
 
 - **`dry-run`** _(required)_. Whether to do a dry run, which packs the packages that were released in the commit, uploads the tarballs as an artifact, and reports what would be published, without publishing. Without a dry run, the action publishes the tarballs from that artifact. Must be `true` or `false`.
 
-- **`checksums`** _(required if `dry-run` is `false`)_. The `checksums` output of the dry run. The action only publishes the tarballs that the dry run packed.
+- **`artifact-id`** _(required if `dry-run` is `false`)_. The `artifact-id` output of the dry run. The action only publishes the tarballs in that artifact.
 
-- **`artifact-name`** _(optional)_. The name of the artifact that the dry run uploads the tarballs to, and that is published without a dry run. Defaults to `npm-tarballs`.
+- **`artifact-name`** _(optional)_. The name of the artifact that the dry run uploads the tarballs to. Defaults to `npm-tarballs`.
 
 - **`npm-tag`** _(optional)_. The npm tag to publish to. Defaults to `latest`.
 
@@ -179,4 +176,4 @@ You can read more about these option in the [API](#API) section below
 
 ### Outputs
 
-- **`checksums`**. The tarballs that the dry run packed, one per line, as `<name>@<version> <integrity>`. Pass it to the action that publishes, as the `checksums` input. Only set with `dry-run: true`.
+- **`artifact-id`**. The ID of the artifact that the dry run uploaded the tarballs to. Pass it to the action that publishes, as the `artifact-id` input. Only set with `dry-run: true`.

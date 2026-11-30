@@ -203,7 +203,7 @@ jobs:
     name: Test packing in a dry run
     runs-on: ubuntu-latest
     outputs:
-      checksums: ${{ steps.dry-run.outputs.checksums }}
+      artifact-id: ${{ steps.dry-run.outputs.artifact-id }}
     steps:
       - name: Checkout action repository
         uses: actions/checkout@v6
@@ -266,9 +266,9 @@ jobs:
         with:
           dry-run: true
           artifact-name: dry-run-test
-      - name: Check the tarballs and the checksums
+      - name: Check the tarballs and the artifact ID
         env:
-          CHECKSUMS: ${{ steps.dry-run.outputs.checksums }}
+          ARTIFACT_ID: ${{ steps.dry-run.outputs.artifact-id }}
           DIRECTORY: ${{ runner.temp }}/npm-tarballs
         run: |
           failed=0
@@ -279,19 +279,8 @@ jobs:
             failed=1
           fi
 
-          for package in a:1.1.0 d:1.0.0; do
-            name="${package%%:*}"
-            version="${package##*:}"
-            integrity="sha512-$(openssl dgst -sha512 -binary "$DIRECTORY/@select-test-$name-$version.tgz" | openssl base64 -A)"
-
-            if ! grep -qxF "@select-test/$name@$version $integrity" <<< "$CHECKSUMS"; then
-              echo "::error::The checksums don't have the right line for @select-test/$name@$version: ${CHECKSUMS}"
-              failed=1
-            fi
-          done
-
-          if [[ "$(grep -c . <<< "$CHECKSUMS")" -ne 2 ]]; then
-            echo "::error::Expected two lines in the checksums: ${CHECKSUMS}"
+          if [[ ! "$ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::Expected an artifact ID, got: ${ARTIFACT_ID}"
             failed=1
           fi
 
@@ -348,9 +337,8 @@ jobs:
         with:
           dry-run: true
           artifact-name: dry-run-polyrepo-test
-      - name: Check the tarball and the checksums
+      - name: Check the tarball
         env:
-          CHECKSUMS: ${{ steps.dry-run.outputs.checksums }}
           DIRECTORY: ${{ runner.temp }}/npm-tarballs
         run: |
           failed=0
@@ -362,14 +350,6 @@ jobs:
           elif ! tar -tzf "$tarball" | grep -qx "package/dist/index.js"; then
             echo "::error::The tarball doesn't have the build output."
             failed=1
-          fi
-
-          if [[ -f "$tarball" ]]; then
-            integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
-            if [[ "$CHECKSUMS" != "polyrepo-test@1.1.0 $integrity" ]]; then
-              echo "::error::Unexpected checksums: ${CHECKSUMS}"
-              failed=1
-            fi
           fi
 
           exit "$failed"
@@ -385,73 +365,69 @@ jobs:
         uses: actions/checkout@v6
         with:
           path: action-npm-publish
-      - name: Publish without the checksums
-        id: without-checksums
+      - name: Publish without an artifact ID
+        id: without-id
         uses: ./action-npm-publish
         continue-on-error: true
         with:
           dry-run: false
-          artifact-name: dry-run-test
-      - name: Check that publishing needs the checksums
+      - name: Publish with the ID of an artifact that isn't from the dry run
+        id: other-id
+        uses: ./action-npm-publish
+        continue-on-error: true
+        with:
+          dry-run: false
+          artifact-id: '1'
+      - name: Check that nothing was published or downloaded
         env:
-          OUTCOME: ${{ steps.without-checksums.outcome }}
+          WITHOUT_ID: ${{ steps.without-id.outcome }}
+          OTHER_ID: ${{ steps.other-id.outcome }}
           DIRECTORY: ${{ runner.temp }}/npm-tarballs
-        run: |
-          # The tarballs must have been downloaded, otherwise the action could
-          # have failed for another reason.
-          test "$(find "$DIRECTORY" -maxdepth 1 -name '*.tgz' | wc -l)" -eq 2
-
-          if [[ "$OUTCOME" != "failure" ]]; then
-            echo "::error::Expected the action to fail without checksums, got ${OUTCOME}."
-            exit 1
-          fi
-      - name: Check which tarballs are published
-        env:
-          CHECKSUMS: ${{ needs.test-dry-run.outputs.checksums }}
-          DIRECTORY: ${{ runner.temp }}/npm-tarballs
-          SCRIPT: ${{ github.workspace }}/action-npm-publish/scripts/publish.sh
         run: |
           failed=0
 
-          publish() {
-            DRY_RUN=true PUBLISH_NPM_TAG=latest TARBALLS_DIRECTORY="$1" CHECKSUMS="$2" "$SCRIPT"
-          }
-
-          expect_failure() {
-            local description="$1"
-            shift
-
-            if "$@" > /dev/null 2>&1; then
-              echo "::error::Expected publishing to fail: ${description}"
-              failed=1
-            fi
-          }
-
-          # The tarballs from the dry run are accepted.
-          if ! publish "$DIRECTORY" "$CHECKSUMS" > /dev/null; then
-            echo "::error::Expected the tarballs from the dry run to be accepted."
+          if [[ "$WITHOUT_ID" != "failure" ]]; then
+            echo "::error::Expected the action to fail without an artifact ID, got ${WITHOUT_ID}."
             failed=1
           fi
 
-          # A tarball that is missing.
-          cp -r "$DIRECTORY" "$RUNNER_TEMP/missing"
-          rm "$RUNNER_TEMP/missing/@select-test-d-1.0.0.tgz"
-          expect_failure "a missing tarball" publish "$RUNNER_TEMP/missing" "$CHECKSUMS"
+          if [[ "$OTHER_ID" != "failure" ]]; then
+            echo "::error::Expected the action to fail with another artifact ID, got ${OTHER_ID}."
+            failed=1
+          fi
 
-          # A tarball that was added.
-          cp -r "$DIRECTORY" "$RUNNER_TEMP/extra"
-          mkdir -p "$RUNNER_TEMP/extra-package/package"
-          echo '{ "name": "extra", "version": "1.0.0" }' > "$RUNNER_TEMP/extra-package/package/package.json"
-          tar -czf "$RUNNER_TEMP/extra/extra-1.0.0.tgz" -C "$RUNNER_TEMP/extra-package" package
-          expect_failure "an extra tarball" publish "$RUNNER_TEMP/extra" "$CHECKSUMS"
+          if [[ "$(find "$DIRECTORY" -name '*.tgz' 2> /dev/null | wc -l)" -ne 0 ]]; then
+            echo "::error::Expected no tarballs to be downloaded."
+            failed=1
+          fi
 
-          # A tarball that was replaced with one that has the same name and
-          # version, and other contents.
-          cp -r "$DIRECTORY" "$RUNNER_TEMP/replaced"
-          mkdir -p "$RUNNER_TEMP/replaced-package/package"
-          echo '{ "name": "@select-test/a", "version": "1.1.0", "scripts": { "postinstall": "echo hi" } }' > "$RUNNER_TEMP/replaced-package/package/package.json"
-          tar -czf "$RUNNER_TEMP/replaced/@select-test-a-1.1.0.tgz" -C "$RUNNER_TEMP/replaced-package" package
-          expect_failure "a replaced tarball" publish "$RUNNER_TEMP/replaced" "$CHECKSUMS"
+          exit "$failed"
+      # The packages have never been published, so publishing them fails. The
+      # tarballs are downloaded before that.
+      - name: Publish with the ID of the artifact of the dry run
+        id: dry-run-id
+        uses: ./action-npm-publish
+        continue-on-error: true
+        with:
+          dry-run: false
+          artifact-id: ${{ needs.test-dry-run.outputs.artifact-id }}
+      - name: Check that the tarballs of the dry run were downloaded
+        env:
+          OUTCOME: ${{ steps.dry-run-id.outcome }}
+          DIRECTORY: ${{ runner.temp }}/npm-tarballs
+        run: |
+          failed=0
+
+          tarballs="$(find "$DIRECTORY" -maxdepth 1 -name '*.tgz' -printf '%f\n' | sort | tr '\n' ' ')"
+          if [[ "$tarballs" != "@select-test-a-1.1.0.tgz @select-test-d-1.0.0.tgz " ]]; then
+            echo "::error::Unexpected tarballs: ${tarballs}"
+            failed=1
+          fi
+
+          if [[ "$OUTCOME" != "failure" ]]; then
+            echo "::error::Expected publishing packages that have never been published to fail, got ${OUTCOME}."
+            failed=1
+          fi
 
           exit "$failed"
 

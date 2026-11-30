@@ -16,9 +16,6 @@
 # Run `sanitize.sh` before this script, so that Yarn doesn't load any
 # configuration from the repository, and lifecycle scripts are removed from the
 # manifests.
-#
-# Outputs `checksums`, which is the output of `list-tarballs.sh` for the
-# tarballs, if `$GITHUB_OUTPUT` is set.
 
 set -e
 set -o pipefail
@@ -65,19 +62,3 @@ for location in "${locations[@]}"; do
 done
 
 echo "Notice: Packed ${#locations[@]} package(s) to $output_directory."
-
-checksums="$("$script_path/list-tarballs.sh" "$output_directory")"
-
-echo "::group::Checksums"
-echo "$checksums"
-echo "::endgroup::"
-
-if [[ -n "$GITHUB_OUTPUT" ]]; then
-  # The delimiter is random so that a value can't end the output early.
-  delimiter="EOF_$(openssl rand -hex 16)"
-  {
-    echo "checksums<<${delimiter}"
-    echo "${checksums}"
-    echo "${delimiter}"
-  } >> "$GITHUB_OUTPUT"
-fi

@@ -1,5 +1,4 @@
 const { execFile } = require('child_process');
-const { createHash } = require('crypto');
 const { mkdir, mkdtemp, readFile, writeFile } = require('fs/promises');
 const os = require('os');
 const path = require('path');
@@ -70,8 +69,8 @@ async function createDirectory() {
  * Create a tarball in the same layout as `yarn pack`.
  *
  * @param {string} directory - The directory to create the tarball in.
- * @param {{ name: string, version: string }} manifest - The contents of the
- * `package.json` in the tarball.
+ * @param {{ name: string, version: string, [key: string]: unknown }} manifest -
+ * The contents of the `package.json` in the tarball.
  * @returns {Promise<string>} The path of the tarball.
  */
 async function createTarball(directory, manifest) {
@@ -85,36 +84,6 @@ async function createTarball(directory, manifest) {
   const file = path.join(directory, `${manifest.name.replace('/', '-')}.tgz`);
   await execFileAsync('tar', ['-czf', file, '-C', work, 'package']);
   return file;
-}
-
-/**
- * Get the integrity of a file, as in the npm registry.
- *
- * @param {string} file - The path of the file.
- * @returns {Promise<string>} The SHA-512 of the file, as `sha512-<base64>`.
- */
-async function integrity(file) {
-  const hash = createHash('sha512').update(await readFile(file));
-  return `sha512-${hash.digest('base64')}`;
-}
-
-/**
- * Run `list-tarballs.sh`, whether it fails or not.
- *
- * @param {string} directory - The directory with the tarballs.
- * @returns {Promise<{ code: number, stdout: string }>} The exit code and the
- * standard output of the script.
- */
-async function listTarballs(directory) {
-  try {
-    const { stdout } = await execFileAsync(
-      path.join(SCRIPTS, 'list-tarballs.sh'),
-      [directory],
-    );
-    return { code: 0, stdout };
-  } catch (error) {
-    return { code: error.code, stdout: error.stdout };
-  }
 }
 
 test('should not have dependencies from now until forever', async (tapzero) => {
@@ -141,69 +110,57 @@ test('throws an error when there is no tarballs directory', async (tapzero) => {
   tapzero.equal(code, 1);
 });
 
-test('lists the tarballs with their integrity, sorted', async (tapzero) => {
-  const directory = await createDirectory();
-  const b = await createTarball(directory, { name: 'b', version: '1.0.0' });
-  const a = await createTarball(directory, {
-    name: '@scope/a',
-    version: '2.0.0-beta.1',
-  });
-
-  const { code, stdout } = await listTarballs(directory);
-
-  tapzero.equal(code, 0);
-  tapzero.equal(
-    stdout,
-    `@scope/a@2.0.0-beta.1 ${await integrity(a)}\nb@1.0.0 ${await integrity(b)}\n`,
-  );
-});
-
-test('does not list a tarball with a name that is not allowed', async (tapzero) => {
+test('does not publish a tarball with a name that is not allowed', async (tapzero) => {
   const directory = await createDirectory();
   await createTarball(directory, { name: 'a\n::error::x', version: '1.0.0' });
 
-  const { code } = await listTarballs(directory);
-
-  tapzero.equal(code, 1);
-});
-
-test('requires the checksums to publish', async (tapzero) => {
-  const directory = await createDirectory();
-  await createTarball(directory, { name: 'a', version: '1.0.0' });
-
   const { code, stdout } = await run('publish.sh', {
     TARBALLS_DIRECTORY: directory,
-    DRY_RUN: 'false',
-    PUBLISH_NPM_TAG: 'latest',
-  });
-
-  tapzero.equal(code, 1);
-  tapzero.equal(stdout.includes("'checksums' is required"), true);
-});
-
-test('does not publish tarballs that differ from the checksums', async (tapzero) => {
-  const directory = await createDirectory();
-  await createTarball(directory, { name: 'a', version: '1.0.0' });
-
-  // The checksums are for a tarball with other contents.
-  const other = await createTarball(await createDirectory(), {
-    name: 'a',
-    version: '1.0.0',
-    scripts: { postinstall: 'echo hi' },
-  });
-
-  const { code, stdout } = await run('publish.sh', {
-    TARBALLS_DIRECTORY: directory,
-    CHECKSUMS: `a@1.0.0 ${await integrity(other)}`,
     DRY_RUN: 'true',
     PUBLISH_NPM_TAG: 'latest',
   });
 
   tapzero.equal(code, 1);
+  tapzero.equal(stdout.includes("can't be published"), true);
+
+  // The name is not printed as a line of its own, where it could be a command
+  // for the runner.
   tapzero.equal(
-    stdout.includes('not the tarballs that were packed in the dry run'),
-    true,
+    stdout.split('\n').some((line) => line.startsWith('::error::x')),
+    false,
   );
+});
+
+test('does not publish a tarball with a version that is not allowed', async (tapzero) => {
+  const directory = await createDirectory();
+  await createTarball(directory, { name: 'a', version: '1.0' });
+
+  const { code, stdout } = await run('publish.sh', {
+    TARBALLS_DIRECTORY: directory,
+    DRY_RUN: 'true',
+    PUBLISH_NPM_TAG: 'latest',
+  });
+
+  tapzero.equal(code, 1);
+  tapzero.equal(stdout.includes("can't be published"), true);
+});
+
+test('does not publish a tarball that changes where it is published to', async (tapzero) => {
+  const directory = await createDirectory();
+  await createTarball(directory, {
+    name: 'a',
+    version: '1.0.0',
+    publishConfig: { registry: 'https://example.com' },
+  });
+
+  const { code, stdout } = await run('publish.sh', {
+    TARBALLS_DIRECTORY: directory,
+    DRY_RUN: 'true',
+    PUBLISH_NPM_TAG: 'latest',
+  });
+
+  tapzero.equal(code, 1);
+  tapzero.equal(stdout.includes("can't be published"), true);
 });
 
 test('warns about new packages at the top of the job summary', async (tapzero) => {
