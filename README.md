@@ -129,10 +129,10 @@ The absolute minimum configuration for this is:
 
 We've added the ability to customize the message posted in Slack and those optional inputs are as follows:
 
-- `icon-url`
-- `username`
-- `subteam`
-- `channel`
+- `slack-icon-url`
+- `slack-username`
+- `slack-subteam`
+- `slack-channel`
 
 example:
 
@@ -142,11 +142,11 @@ example:
     dry-run: false
     artifact-id: ${{ needs.dry-run.outputs.artifact-id }}
     slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
-    icon-url: https://ricky.codes/me.jpg
-    username: rickybot
+    slack-icon-url: https://ricky.codes/me.jpg
+    slack-username: rickybot
     # re subteam, see: https://api.slack.com/reference/surfaces/formatting#mentioning-groups
-    subteam: S042S7RE4AE # @metamask-npm-publishers
-    channel: dev-channel
+    slack-subteam: S042S7RE4AE # @metamask-npm-publishers
+    slack-channel: dev-channel
 ```
 
 You can read more about these option in the [API](#API) section below
@@ -171,10 +171,10 @@ You can read more about these option in the [API](#API) section below
 
 #### The following inputs only apply if `slack-webhook-url` is set...
 
-- **`icon-url`** _(optional)_. Url to the avatar used for the bot in Slack. If not set this defaults to the avatar in this repository.
-- **`username`** _(optional)_. The name of the bot as it appears on Slack. If not set this defaults to `MetaMask bot`.
-- **`subteam`** _(optional)_. Use this if you want to ping a subteam of individuals on Slack using `@`.
-- **`channel`** _(optional)_. Use this if you want to post to a channel other than the default: `metamask-dev`.
+- **`slack-icon-url`** _(optional)_. Url to the avatar used for the bot in Slack. If not set this defaults to the avatar in this repository.
+- **`slack-username`** _(optional)_. The name of the bot as it appears on Slack. If not set this defaults to `MetaMask bot`.
+- **`slack-subteam`** _(optional)_. Use this if you want to ping a subteam of individuals on Slack using `@`.
+- **`slack-channel`** _(optional)_. Use this if you want to post to a channel other than the default: `metamask-dev`.
 
 ### Outputs
 
