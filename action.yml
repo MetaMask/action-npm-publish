@@ -21,8 +21,9 @@ inputs:
     required: false
     default: 'MetaMask bot'
   slack-subteam:
-    description: 'Use this if you want to ping a subteam of individuals on Slack using @'
+    description: 'The ID of the Slack user group to mention in the message. Defaults to the `@metamask-npm-publishers` group. Set to an empty string to not mention anyone.'
     required: false
+    default: 'S042S7RE4AE'
   slack-channel:
     description: 'The Slack channel to post in'
     required: false
@@ -151,8 +152,12 @@ runs:
           release="$GITHUB_REPOSITORY@$version"
         fi
 
+        pull_request=$(gh api "/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+          --jq '.[0] // empty | " (<\(.html_url)|#\(.number)>)"' 2>/dev/null) || pull_request=""
+
         jq --null-input \
           --arg release "$release" \
+          --arg pull_request "$pull_request" \
           --arg mention "$mention" \
           --arg run_url "https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID#summary-$JOB_ID" \
           --arg instructions_url "https://www.notion.so/metamask-consensys/NPM-publishing-with-OIDC-374f86d67d68805583e9f824ff5ff18e#374f86d67d68807da68cf75485fd70d2" \
@@ -161,7 +166,7 @@ runs:
           --arg channel "$SLACK_CHANNEL" \
           '
           {
-              text: ":rocket: A new release of `\($release)` is awaiting deployment.",
+              text: ":rocket: `\($release)` is awaiting deployment.",
               icon_url: $icon_url,
               username: $username,
               blocks: [
@@ -169,7 +174,7 @@ runs:
                   type: "section",
                   text: {
                     type: "mrkdwn",
-                    text: ":rocket: A new release of `\($release)` *is awaiting deployment.*"
+                    text: ":rocket: `\($release)` *is awaiting deployment.*\($pull_request)"
                   }
                 },
                 {
