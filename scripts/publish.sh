@@ -56,7 +56,11 @@ report_release() {
 
   local list
   printf -v list '%s, ' "${packages[@]}"
-  echo "Notice: Publishing ${#packages[@]} package(s): ${list%, }."
+  if [[ "$DRY_RUN" = "true" ]]; then
+    echo "Notice: Dry run of ${#packages[@]} package(s), ${list%, }."
+  else
+    echo "Notice: Publishing ${#packages[@]} package(s): ${list%, }."
+  fi
 
   if [[ ${#new_packages[@]} -gt 0 ]]; then
     printf -v list '%s, ' "${new_packages[@]}"
@@ -102,12 +106,11 @@ report_package() {
     printf -- '---\n\n' >> "$GITHUB_STEP_SUMMARY"
   fi
 
-  local checksum integrity
+  local checksum
+  local integrity
+
   checksum="$(shasum -a 1 "$tarball" | cut -d' ' -f1)"
   integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
-
-  echo "Checksum: $checksum"
-  echo "Integrity: $integrity"
 
   if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
     {
@@ -120,8 +123,9 @@ report_package() {
   fi
 
   # Directories are left out, and so is the `package/` that every path starts
-  # with. `grep` fails if there are no files, which isn't an error here.
-  local files count
+  # with.
+  local files
+  local count
   files="$(tar -tzf "$tarball" | grep -v '/$' | sed 's,^package/,,' | sort || true)"
   count="$(grep -c . <<< "$files" || true)"
 
@@ -222,9 +226,6 @@ for tarball in "${pending_tarballs[@]}"; do
   name="$(read_manifest "$tarball" '.name')"
   version="$(read_manifest "$tarball" '.version')"
 
-  echo
-  echo "== ${name}@${version} =="
-
   # Determine how to publish. `DRY_RUN` is `true` or `false`, which is
   # validated before this script runs:
   # 1. If `DRY_RUN` is `true`, perform a dry run.
@@ -233,7 +234,6 @@ for tarball in "${pending_tarballs[@]}"; do
   # 3. If OIDC is not available, abort with an error. Otherwise, use OIDC to
   #    publish.
   if [[ "$DRY_RUN" = "true" ]]; then
-    echo "Notice: Performing a dry run for ${name}@${version}."
     report_package "$tarball" "$name" "$version"
     continue
   fi

@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Add release details and the files in each tarball to the dry run ([#156](https://github.com/MetaMask/action-npm-publish/pull/156))
   - The job summary starts with a link to the pull request, if there is one, and the packages that are released.
-  - The log and the job summary list the files in each tarball, next to its checksum and integrity, so they can be reviewed before approving the release.
+  - The job summary shows the checksum and the integrity of each tarball, and the log and the job summary list the files in each tarball, so they can be reviewed before approving the release.
   - Packages that have never been published are listed in a warning at the top of the job summary, because the action can't publish them.
   - The "Approve on GitHub" button in the Slack message links to the job summary of the dry run, instead of to the top of the run.
 
