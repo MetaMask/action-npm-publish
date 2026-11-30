@@ -325,6 +325,15 @@ else
   echo "Notice: No packages need publishing."
 fi
 
+# OIDC can only be configured for a package that exists on npm, so the action
+# can't publish a package that has never been published. If the release has
+# one, nothing is published, so the release isn't published halfway.
+if [[ "$DRY_RUN" != "true" && ${#new_packages[@]} -gt 0 ]]; then
+  printf -v list '%s, ' "${new_packages[@]}"
+  echo "::error::These packages have not been published before: ${list%, }. Nothing was published. Publish them once manually, configure OIDC for them, and run the job again."
+  exit 1
+fi
+
 for tarball in "${pending_tarballs[@]}"; do
   name="$(read_manifest "$tarball" '.name')"
   version="$(read_manifest "$tarball" '.version')"
@@ -332,18 +341,11 @@ for tarball in "${pending_tarballs[@]}"; do
   # Determine how to publish. `DRY_RUN` is `true` or `false`, which is
   # validated before this script runs:
   # 1. If `DRY_RUN` is `true`, perform a dry run.
-  # 2. If the package has not been published before, abort with an error. OIDC
-  #    can only be configured for a package that exists on npm.
-  # 3. If OIDC is not available, abort with an error. Otherwise, use OIDC to
+  # 2. If OIDC is not available, abort with an error. Otherwise, use OIDC to
   #    publish.
   if [[ "$DRY_RUN" = "true" ]]; then
     report_package "$tarball" "$name" "$version"
     continue
-  fi
-
-  if is_new_package "$name"; then
-    echo "::error::${name} has not been published before. Publish it once manually, and configure OIDC for it."
-    exit 1
   fi
 
   if [[ -z "$ACTIONS_ID_TOKEN_REQUEST_URL" ]]; then

@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Print the paths of the files in each tarball safely in the dry-run report ([#161](https://github.com/MetaMask/action-npm-publish/pull/161))
   - Workflow commands are turned off while the paths are printed to the log, and while `yarn pack` runs, which prints them too. A path that starts with `::` (e.g., after a newline in the path) can't be a command for the runner.
   - The code blocks in the job summary use a fence that is longer than any run of backticks in the paths, so a path can't end the code block.
+- Publish nothing if a package in the release has never been published ([#162](https://github.com/MetaMask/action-npm-publish/pull/162))
+  - With `dry-run: false`, the action used to publish the packages before the new package, and then fail. It now fails before it publishes anything, and lists all new packages.
 - Remove more lifecycle scripts from packages before publishing ([#145](https://github.com/MetaMask/action-npm-publish/pull/145))
   - In addition to `prepublish`, `prepublishOnly`, `prepack`, and `postpack`, the `publish`, `postpublish`, `pack`, `prepare`, `preprepare`, and `postprepare` scripts are now removed from the published `package.json`.
 

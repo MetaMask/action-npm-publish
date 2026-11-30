@@ -1,0 +1,14 @@
+#!/bin/sh
+
+# A fake `npm` for two packages: `a-old` has been published in version 0.9.0, and
+# `b-new` has never been published. `npm view <name>@<version>` fails for both,
+# and `npm stage publish` prints the tarball that it would publish.
+if [ "$1" = "stage" ] && [ "$2" = "publish" ]; then
+  echo "Published $3"
+  exit 0
+fi
+
+case "$2" in
+  a-old) echo '{"version":"0.9.0"}' ;;
+  *) exit 1 ;;
+esac
