@@ -2,13 +2,33 @@
 
 # A fake `npm` for a package that has been published in version 0.9.0, but not
 # in the version that is released. `npm view <name>` prints the latest version,
-# and `npm view <name>@<version>` fails. `npm diff` reports that `dist/index.js`
-# changed.
+# and `npm view <name>@<version>` fails. `npm diff` prints a diff in which
+# `dist/index.js` was modified, `dist/new.js` was added, and `dist/old.js` was
+# deleted.
 if [ "$1" = "diff" ]; then
-  case "$*" in
-    *--diff-name-only*) echo 'dist/index.js' ;;
-    *) printf -- '--- a/dist/index.js\n+++ b/dist/index.js\n' ;;
-  esac
+  cat <<'EOF'
+diff --git a/dist/index.js b/dist/index.js
+index v0.9.0..v1.0.0 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1 +1 @@
+-old
++new
+diff --git a/dist/old.js b/dist/old.js
+deleted file mode 100644
+index v0.9.0..v1.0.0
+--- a/dist/old.js
++++ b/dist/old.js
+@@ -1 +0,0 @@
+-old
+diff --git a/dist/new.js b/dist/new.js
+new file mode 100644
+index v0.9.0..v1.0.0
+--- a/dist/new.js
++++ b/dist/new.js
+@@ -0,0 +1 @@
++new
+EOF
   exit 0
 fi
 

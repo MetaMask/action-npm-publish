@@ -55,14 +55,15 @@ is_new_package() {
 }
 
 # Appends a collapsed section to the job summary, with a title (`$1`, which may
-# contain HTML) and a code block with the contents (`$2`).
+# contain HTML) and a code block with the contents (`$2`), optionally with a
+# language for syntax highlighting (`$3`).
 summary_details() {
   if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
     {
       echo "<details>"
       echo "<summary>$1</summary>"
       echo
-      echo '```'
+      echo "\`\`\`${3:-}"
       echo "$2"
       echo '```'
       echo
@@ -163,8 +164,8 @@ report_package() {
 }
 
 # Compares a package that is not published to its latest published version with
-# `npm diff`, and prints the files that changed to the log and to the job
-# summary. The full diff is written next to the tarball as
+# `npm diff`, and prints the files that were added, modified, or deleted to the
+# log and to the job summary. The full diff is written next to the tarball as
 # `<name>-<version>.diff`, and uploaded with the report of the dry run. The
 # comparison is only for review, so if it fails (e.g., because of a network
 # error), there is a warning instead of an error.
@@ -184,9 +185,7 @@ report_changes() {
     return
   fi
 
-  local files
-  if ! files="$(cd /tmp && npm diff --ignore-scripts --diff-name-only --diff="${name}@${latest}" --diff="$tarball")" \
-    || ! (cd /tmp && npm diff --ignore-scripts --diff="${name}@${latest}" --diff="$tarball") > "$diff_path"; then
+  if ! (cd /tmp && npm diff --ignore-scripts --diff="${name}@${latest}" --diff="$tarball") > "$diff_path"; then
     rm -f "$diff_path"
     echo "::warning::${name}@${version} could not be compared to ${latest}."
     if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
@@ -195,20 +194,43 @@ report_changes() {
     return
   fi
 
-  local count
-  count="$(grep -c . <<< "$files" || true)"
+  local files
+  files="$(list_changes "$diff_path")"
 
-  echo "::group::Files changed in ${name}@${version} since ${latest} (${count})"
+  local added modified deleted
+  added="$(grep -c '^+ ' <<< "$files" || true)"
+  modified="$(grep -c '^! ' <<< "$files" || true)"
+  deleted="$(grep -c '^- ' <<< "$files" || true)"
+
+  local counts="${added} added, ${modified} modified, ${deleted} deleted"
+
+  echo "::group::Files changed in ${name}@${version} since ${latest} (${counts})"
   echo "$files"
   echo "::endgroup::"
 
-  if [[ "$count" -eq 0 ]]; then
+  if [[ -z "$files" ]]; then
     if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
       printf -- "No files changed since \`%s\`.\n\n" "$latest" >> "$GITHUB_STEP_SUMMARY"
     fi
   else
-    summary_details "Files changed since <code>${latest}</code> (${count})" "$files"
+    summary_details "Files changed since <code>${latest}</code> (${counts})" "$files" diff
   fi
+}
+
+# Prints the files in a diff from `npm diff` (`$1`), sorted by path, each with
+# its status: `+` if it was added, `-` if it was deleted, and `!` if it was
+# modified. In a `diff` code block, GitHub shows these lines in green, red, and
+# orange.
+list_changes() {
+  # The path is the first half of "<path> b/<path>", which starts after the 13
+  # characters of "diff --git a/".
+  awk '
+    function flush() { if (path != "") print status, path }
+    /^diff --git a\// { flush(); path = substr($0, 14, (length($0) - 16) / 2); status = "!" }
+    /^new file mode/ { status = "+" }
+    /^deleted file mode/ { status = "-" }
+    END { flush() }
+  ' "$1" | sort -k 2
 }
 
 shopt -s nullglob

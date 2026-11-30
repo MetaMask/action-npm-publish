@@ -203,11 +203,16 @@ test('reports the files that changed since the latest version', async (tapzero) 
   const diff = await readFile(path.join(directory, 'old-package.diff'), 'utf8');
 
   tapzero.equal(code, 0);
-  tapzero.equal(stdout.includes('dist/index.js'), true);
+  // The files are sorted by path, with their status.
+  tapzero.equal(
+    stdout.includes('! dist/index.js\n+ dist/new.js\n- dist/old.js'),
+    true,
+  );
+  tapzero.equal(contents.includes('```diff\n! dist/index.js\n'), true);
   tapzero.equal(contents.includes('<summary>Files (1)</summary>'), true);
   tapzero.equal(
     contents.includes(
-      '<summary>Files changed since <code>0.9.0</code> (1)</summary>',
+      '<summary>Files changed since <code>0.9.0</code> (1 added, 1 modified, 1 deleted)</summary>',
     ),
     true,
   );
