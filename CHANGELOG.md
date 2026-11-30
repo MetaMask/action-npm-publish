@@ -42,7 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The log and the job summary list the files that were added, modified, or deleted since the latest published version, next to the files in each tarball. In the job summary, both lists are collapsed. The report artifact has a `.diff` file for each package, instead of an HTML page.
   - The dry run no longer installs anything from npm, and a package that can't be compared gets a warning instead of failing the dry run.
 - Print the paths of the files in each tarball safely in the dry-run report ([#161](https://github.com/MetaMask/action-npm-publish/pull/161))
-  - Workflow commands are turned off while the paths are printed to the log, so a path that starts with `::` can't be a command for the runner.
+  - Workflow commands are turned off while the paths are printed to the log, and while `yarn pack` runs, which prints them too. A path that starts with `::` (e.g., after a newline in the path) can't be a command for the runner.
   - The code blocks in the job summary use a fence that is longer than any run of backticks in the paths, so a path can't end the code block.
 - Remove more lifecycle scripts from packages before publishing ([#145](https://github.com/MetaMask/action-npm-publish/pull/145))
   - In addition to `prepublish`, `prepublishOnly`, `prepack`, and `postpack`, the `publish`, `postpublish`, `pack`, `prepare`, `preprepare`, and `postprepare` scripts are now removed from the published `package.json`.
