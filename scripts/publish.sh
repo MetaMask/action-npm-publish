@@ -1,5 +1,27 @@
 #!/usr/bin/env bash
 
+# Publishes the tarballs in `$TARBALLS_DIRECTORY`, which the dry run packed in
+# an earlier job. No checkout and no Yarn is needed, and no code from the
+# repository runs: the tarballs are published as they are with
+# `npm stage publish --ignore-scripts`.
+#
+# The tarballs come from another job. The action downloads them by the ID of the
+# artifact that the dry run uploaded them to, so they are the tarballs that the
+# dry run packed. They are only published if:
+#
+# 1. They don't change where they are published to: `publishConfig` may only
+#    set `access` and `registry`, and `registry` must be
+#    `https://registry.npmjs.org`.
+# 2. The name and the version match a conservative pattern (narrower than what
+#    npm accepts), because they are printed to the log and to the job summary,
+#    so they can't have whitespace or control characters.
+#
+# Nothing else is checked. The dry run only packs packages that are not
+# private and have a version, from a checkout with the manifests from Git.
+#
+# Packages that are not published, because of a dry run, are reported for
+# review instead: the checksum and the list of files in each tarball.
+
 set -e
 set -o pipefail
 
@@ -7,31 +29,193 @@ if [ "$RUNNER_DEBUG" = "1" ]; then
   set -x
 fi
 
-check_requirements() {
-  CURRENT_PACKAGE_VERSION=$(jq --raw-output .version package.json)
-  if [[ "$CURRENT_PACKAGE_VERSION" = "0.0.0" ]]; then
-    echo "Notice: Invalid version: $CURRENT_PACKAGE_VERSION. Aborting publish."
-    exit 0
+registry="https://registry.npmjs.org/"
+name_pattern='^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$'
+version_pattern='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+
+script_path=$( cd "$(dirname "${BASH_SOURCE[0]}")" ; pwd -P )
+directory="$(cd "${TARBALLS_DIRECTORY:?}" && pwd -P)"
+
+# Prints a field of the manifest in a tarball (`$1`), using a `jq` filter (`$2`).
+read_manifest() {
+  tar -xzOf "$1" package/package.json | jq --raw-output "$2"
+}
+
+# Succeeds if the package (`$1`) has never been published. Note that we're
+# `cd`ing into /tmp before running `npm view` to avoid any issues with Corepack
+# detecting Yarn.
+is_new_package() {
+  local published_version
+  published_version="$(cd /tmp && npm view "$1" --workspaces false --json 2>/dev/null | jq --raw-output '.version // empty' || echo "")"
+  [[ -z "$published_version" ]]
+}
+
+# Prints what is released (`name@version` for each package in the arguments), to
+# the log and to the top of the job summary, with a link to the pull request if
+# there is one. Packages in `new_packages` have never been published, which the
+# action can't do, so they get a warning above everything else.
+report_release() {
+  local packages=("$@")
+
+  local list
+  printf -v list '%s, ' "${packages[@]}"
+  if [[ "$DRY_RUN" = "true" ]]; then
+    echo "Notice: Dry run of ${#packages[@]} package(s): ${list%, }."
+  else
+    echo "Notice: Publishing ${#packages[@]} package(s): ${list%, }."
+  fi
+
+  if [[ ${#new_packages[@]} -gt 0 ]]; then
+    printf -v list '%s, ' "${new_packages[@]}"
+    echo "::warning::These packages have not been published before: ${list%, }. Publish them manually, and configure OIDC for them, before approving the release."
+  fi
+
+  if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
+    {
+      if [[ ${#new_packages[@]} -gt 0 ]]; then
+        echo "> [!WARNING]"
+        echo "> These packages have not been published before, and the action can't publish them. Publish them manually, and configure OIDC for them, before approving the release:"
+        echo ">"
+        printf -- "> - \`%s\`\n" "${new_packages[@]}"
+        echo
+      fi
+
+      echo "## Release details"
+      echo
+
+      if [[ -n "$PULL_REQUEST_URL" ]]; then
+        echo "**Pull request:** ${PULL_REQUEST_URL}"
+        echo
+      fi
+
+      echo "**Packages (${#packages[@]}):**"
+      echo
+      printf -- "- \`%s\`\n" "${packages[@]}"
+      echo
+    } >> "$GITHUB_STEP_SUMMARY"
   fi
 }
 
-get_package_info() {
-  PACKAGE_NAME=$(jq --raw-output .name package.json)
+# Prints the contents of a package that is not published, so they can be
+# reviewed: the checksum and integrity of the tarball, and the files in it, to
+# the log and to the job summary.
+report_package() {
+  local tarball="$1"
+  local name="$2"
+  local version="$3"
 
-  # Check whether the package exists on npm at all. Note that we're `cd`ing
-  # into /tmp before running `npm view` to avoid any issues with Corepack
-  # detecting Yarn.
-  PUBLISHED_PACKAGE_VERSION=$(cd /tmp && npm view "$PACKAGE_NAME" --workspaces false --json 2>/dev/null | jq --raw-output '.version // empty' || echo "")
+  # Separates the package from the one before it in the job summary.
+  if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
+    printf -- '---\n\n' >> "$GITHUB_STEP_SUMMARY"
+  fi
+
+  local checksum
+  local integrity
+
+  checksum="$(shasum -a 1 "$tarball" | cut -d' ' -f1)"
+  integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
+
+  if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
+    {
+      echo "### ${name}@${version}"
+      echo
+      echo "- Checksum: \`$checksum\`"
+      echo "- Integrity: \`$integrity\`"
+      echo
+    } >> "$GITHUB_STEP_SUMMARY"
+  fi
+
+  # Directories are left out, and so is the `package/` that every path starts
+  # with.
+  local files
+  local count
+  files="$(tar -tzf "$tarball" | grep -v '/$' | sed 's,^package/,,' | sort || true)"
+  count="$(grep -c . <<< "$files" || true)"
+
+  echo "::group::Files in ${name}@${version} (${count})"
+  echo "$files"
+  echo "::endgroup::"
+
+  if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
+    {
+      echo "#### Files (${count})"
+      echo
+      echo '```'
+      echo "$files"
+      echo '```'
+      echo
+    } >> "$GITHUB_STEP_SUMMARY"
+  fi
 }
 
-configure_publish() {
-  PACK_CMD="yarn pack --out /tmp/%s-%v.tgz"
+shopt -s nullglob
+tarballs=("$directory"/*.tgz)
 
-  # Build publish flags for OIDC publishing.
-  PUBLISH_FLAGS=("--tag" "$PUBLISH_NPM_TAG" "--staged")
-  [[ "$PROVENANCE" = "true" && "$REPOSITORY_VISIBILITY" = "public" ]] && PUBLISH_FLAGS+=("--provenance")
+if [[ ${#tarballs[@]} -eq 0 ]]; then
+  echo "::error::No tarballs found in \"$directory\"."
+  exit 1
+fi
 
-  # Determine the publish command. `DRY_RUN` is `true` or `false`, which is
+has_invalid_tarballs="false"
+
+for tarball in "${tarballs[@]}"; do
+  if ! tar -xzOf "$tarball" package/package.json | jq --exit-status \
+    --arg name_pattern "$name_pattern" \
+    --arg version_pattern "$version_pattern" '
+    (.name | type == "string" and test($name_pattern))
+    and (.version | type == "string" and test($version_pattern))
+    and ((.publishConfig // {}) | type == "object"
+      and (keys - ["access", "registry"] | length == 0)
+      and ((.registry // "https://registry.npmjs.org/") | IN("https://registry.npmjs.org", "https://registry.npmjs.org/")))
+  ' > /dev/null; then
+    # The file name has the name of the package, so it is quoted.
+    echo "::error::A tarball can't be published: $(printf '%q' "$(basename "$tarball")"). It needs a \"package/package.json\" with a valid name and version, and \"publishConfig\" may only set \"access\" and \"registry\" (to \"https://registry.npmjs.org\")."
+    has_invalid_tarballs="true"
+  fi
+done
+
+if [[ "$has_invalid_tarballs" = "true" ]]; then
+  exit 1
+fi
+
+# Find the packages that need to be published, and which of them have never been
+# published before.
+pending_tarballs=()
+pending_packages=()
+new_packages=()
+
+for tarball in "${tarballs[@]}"; do
+  name="$(read_manifest "$tarball" '.name')"
+  version="$(read_manifest "$tarball" '.version')"
+
+  # The version may have been published since the tarball was packed, e.g., by a
+  # re-run of a job that failed halfway through, or while this job was waiting
+  # for approval.
+  needs_publish="$("$script_path/needs-publish.sh" "$name" "$version")"
+  if [[ -z "$needs_publish" ]]; then
+    echo "Notice: ${name}@${version} is already published. Skipping."
+    continue
+  fi
+
+  pending_tarballs+=("$tarball")
+  pending_packages+=("${name}@${version}")
+
+  if is_new_package "$name"; then
+    new_packages+=("${name}@${version}")
+  fi
+done
+
+if [[ ${#pending_packages[@]} -gt 0 ]]; then
+  report_release "${pending_packages[@]}"
+else
+  echo "Notice: No packages need publishing."
+fi
+
+for tarball in "${pending_tarballs[@]}"; do
+  name="$(read_manifest "$tarball" '.name')"
+  version="$(read_manifest "$tarball" '.version')"
+
+  # Determine how to publish. `DRY_RUN` is `true` or `false`, which is
   # validated before this script runs:
   # 1. If `DRY_RUN` is `true`, perform a dry run.
   # 2. If the package has not been published before, abort with an error. OIDC
@@ -39,62 +223,32 @@ configure_publish() {
   # 3. If OIDC is not available, abort with an error. Otherwise, use OIDC to
   #    publish.
   if [[ "$DRY_RUN" = "true" ]]; then
-    echo "Notice: Performing a dry run."
-  elif [[ -z "$PUBLISHED_PACKAGE_VERSION" ]]; then
-    echo "::error::${PACKAGE_NAME} has not been published before. Publish it once manually, and configure OIDC for it."
+    report_package "$tarball" "$name" "$version"
+    continue
+  fi
+
+  if is_new_package "$name"; then
+    echo "::error::${name} has not been published before. Publish it once manually, and configure OIDC for it."
     exit 1
-  else
-    if [[ -z "$ACTIONS_ID_TOKEN_REQUEST_URL" ]]; then
-      echo "::error:: OIDC is not available for publish."
-      exit 1
-    fi
-
-    echo "Notice: Using OIDC to publish."
-    PUBLISH_CMD="yarn npm publish ${PUBLISH_FLAGS[*]}"
   fi
-}
 
-publish() {
-  if [[ "$DRY_RUN" = "true" ]]; then
-    $PACK_CMD
-  else
-    $PUBLISH_CMD
+  if [[ -z "$ACTIONS_ID_TOKEN_REQUEST_URL" ]]; then
+    echo "::error::OIDC is not available to publish ${name}."
+    exit 1
   fi
-}
 
-report() {
-  # Yarn's `%s` placeholder is the package name with `/` replaced by `-`. The
-  # leading `@` of scoped packages is kept.
-  local slug="${PACKAGE_NAME//\//-}"
-  local tarball="/tmp/$slug-$CURRENT_PACKAGE_VERSION.tgz"
+  echo "::group::Publishing ${name}@${version}"
 
-  local checksum integrity
-  checksum=$(shasum -a 1 "$tarball" | cut -d' ' -f1)
-  integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
+  flags=(--tag "$PUBLISH_NPM_TAG" --ignore-scripts --registry "$registry")
+  [[ "$PROVENANCE" = "true" && "$REPOSITORY_VISIBILITY" = "public" ]] && flags+=(--provenance)
 
-  echo "Checksum: $checksum"
-  echo "Integrity: $integrity"
+  # Unset the auth token and use an empty user configuration, because a token
+  # can interfere with OIDC publishing (see #123).
+  (
+    cd /tmp
+    env -u NODE_AUTH_TOKEN npm_config_userconfig=/dev/null \
+      npm stage publish "$tarball" "${flags[@]}"
+  )
 
-  if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
-    {
-      echo "### $PACKAGE_NAME"
-      echo
-      echo "- Checksum: \`$checksum\`"
-      echo "- Integrity: \`$integrity\`"
-      echo
-    } >> "$GITHUB_STEP_SUMMARY"
-  fi
-}
-
-main() {
-  check_requirements
-  get_package_info
-  configure_publish
-  publish
-
-  if [[ "$DRY_RUN" = "true" ]]; then
-    report
-  fi
-}
-
-main "$@"
+  echo "::endgroup::"
+done
