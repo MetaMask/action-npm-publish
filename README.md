@@ -113,7 +113,7 @@ In dry run mode, nothing is published. The action packs the packages, uploads th
 
 OIDC is not necessary, and packages that haven't been published before are allowed. Without a dry run, the action downloads the artifact with the ID in `artifact-id`, and fails if there is no such artifact.
 
-### Slack announce
+### Slack announcements
 
 You can optionally send deployment announcements to Slack by providing a `slack-webhook-url` input:
 
