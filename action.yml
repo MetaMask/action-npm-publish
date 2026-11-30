@@ -21,8 +21,9 @@ inputs:
     required: false
     default: 'MetaMask bot'
   slack-subteam:
-    description: 'Use this if you want to ping a subteam of individuals on Slack using @'
+    description: 'The ID of the Slack user group to mention in the message. Defaults to the `@metamask-npm-publishers` group. Set to an empty string to not mention anyone.'
     required: false
+    default: 'S042S7RE4AE'
   slack-channel:
     description: 'The Slack channel to post in'
     required: false

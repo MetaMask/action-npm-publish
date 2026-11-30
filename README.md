@@ -173,7 +173,7 @@ You can read more about these option in the [API](#API) section below
 
 - **`slack-icon-url`** _(optional)_. Url to the avatar used for the bot in Slack. If not set this defaults to the avatar in this repository.
 - **`slack-username`** _(optional)_. The name of the bot as it appears on Slack. If not set this defaults to `MetaMask bot`.
-- **`slack-subteam`** _(optional)_. Use this if you want to ping a subteam of individuals on Slack using `@`.
+- **`slack-subteam`** _(optional)_. The ID of the Slack user group to mention in the message. If not set this defaults to the `@metamask-npm-publishers` group (`S042S7RE4AE`). Set it to an empty string to not mention anyone.
 - **`slack-channel`** _(optional)_. Use this if you want to post to a channel other than the default: `metamask-dev`.
 
 ### Outputs

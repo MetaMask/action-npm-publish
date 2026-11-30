@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The job summary shows the checksum and the integrity of each tarball, and the log and the job summary list the files in each tarball, so they can be reviewed before approving the release.
   - Packages that have never been published are listed in a warning at the top of the job summary, because the action can't publish them.
   - The "Approve on GitHub" button in the Slack message links to the job summary of the dry run, instead of to the top of the run.
+- Link the release pull request in the Slack message ([#159](https://github.com/MetaMask/action-npm-publish/pull/159))
 
 ### Changed
 
@@ -35,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The action no longer performs a dry run when a token or OIDC isn't available. With `dry-run: false`, it fails instead.
 - **BREAKING:** Prefix the Slack inputs with `slack-` ([#157](https://github.com/MetaMask/action-npm-publish/pull/157))
   - `icon-url` is now `slack-icon-url`, `username` is now `slack-username`, `subteam` is now `slack-subteam`, and `channel` is now `slack-channel`. The old names are no longer used, so they are ignored if you still set them.
+- Mention the `@metamask-npm-publishers` group in the Slack message by default ([#159](https://github.com/MetaMask/action-npm-publish/pull/159))
+  - `slack-subteam` now defaults to `S042S7RE4AE`. Set it to an empty string to not mention anyone.
 - Compare packages with `npm diff` instead of `pkdiff` in the dry-run report ([#158](https://github.com/MetaMask/action-npm-publish/pull/158))
   - The log and the job summary list the files that were added, modified, or deleted since the latest published version, next to the files in each tarball. In the job summary, both lists are collapsed. The report artifact has a `.diff` file for each package, instead of an HTML page.
   - The dry run no longer installs anything from npm, and a package that can't be compared gets a warning instead of failing the dry run.
