@@ -46,7 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- **BREAKING:** Remove the `provenance` input ([#159](https://github.com/MetaMask/action-npm-publish/pull/159))
+- **BREAKING:** Remove the `provenance` input ([#160](https://github.com/MetaMask/action-npm-publish/pull/160))
   - Packages from public repositories are always published with provenance. npm adds provenance by default when publishing with OIDC, so `provenance: false` didn't turn it off. Packages from private repositories are published without provenance, because npm doesn't support it for them.
 
 ### Fixed
