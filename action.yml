@@ -116,6 +116,7 @@ runs:
       shell: bash
       run: ${{ github.action_path }}/scripts/main.sh
       env:
+        YARN_IGNORE_PATH: '1'
         TARBALLS_DIRECTORY: ${{ runner.temp }}/npm-tarballs
         PUBLISH_NPM_TAG: ${{ inputs.npm-tag }}
         PROVENANCE: ${{ inputs.provenance }}
