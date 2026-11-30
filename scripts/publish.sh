@@ -62,7 +62,7 @@ is_new_package() {
 # Appends a collapsed section to the job summary, with a title (`$1`, which may
 # contain HTML) and a code block with the contents (`$2`), optionally with a
 # language for syntax highlighting (`$3`).
-summary_details() {
+add_summary_details() {
   if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
     {
       echo "<details>"
@@ -192,7 +192,7 @@ report_changes() {
       printf -- "No files changed since \`%s\`.\n\n" "$latest_version" >> "$GITHUB_STEP_SUMMARY"
     fi
   else
-    summary_details "Files changed since <code>${latest_version}</code> (${counts})" "$files" diff
+    add_summary_details "Files changed since <code>${latest_version}</code> (${counts})" "$files" diff
   fi
 }
 
@@ -236,7 +236,7 @@ report_package() {
   echo "$files"
   echo "::endgroup::"
 
-  summary_details "Files (${count})" "$files"
+  add_summary_details "Files (${count})" "$files"
   report_changes "$tarball" "$name" "$version"
 }
 
