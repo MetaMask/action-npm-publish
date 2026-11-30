@@ -17,8 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **BREAKING:** Prefix the Slack inputs with `slack-` ([#157](https://github.com/MetaMask/action-npm-publish/pull/157))
-  - `icon-url` is now `slack-icon-url`, `username` is now `slack-username`, `subteam` is now `slack-subteam`, and `channel` is now `slack-channel`. The old names are no longer used, so they are ignored if you still set them.
 - **BREAKING:** Pack in the dry run, and publish the tarballs it packed ([#156](https://github.com/MetaMask/action-npm-publish/pull/156))
   - With `dry-run: true`, the action packs the packages whose `version` differs from the version in the commit before the push (`github.event.before`, or the parent commit), uploads the tarballs as an artifact, and outputs its ID as `artifact-id`. It fails if no package is released.
   - The new `base` input sets the commit to compare to. It defaults to `github.event.before`, or the parent commit.
@@ -35,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `YARN_NPM_AUTH_TOKEN` is no longer kept when the action unsets the `YARN_*` variables.
 - **BREAKING:** Require the `dry-run` input, which must be `true` or `false` ([#148](https://github.com/MetaMask/action-npm-publish/pull/148))
   - The action no longer performs a dry run when a token or OIDC isn't available. With `dry-run: false`, it fails instead.
+- **BREAKING:** Prefix the Slack inputs with `slack-` ([#157](https://github.com/MetaMask/action-npm-publish/pull/157))
+  - `icon-url` is now `slack-icon-url`, `username` is now `slack-username`, `subteam` is now `slack-subteam`, and `channel` is now `slack-channel`. The old names are no longer used, so they are ignored if you still set them.
 - Remove more lifecycle scripts from packages before publishing ([#145](https://github.com/MetaMask/action-npm-publish/pull/145))
   - In addition to `prepublish`, `prepublishOnly`, `prepack`, and `postpack`, the `publish`, `postpublish`, `pack`, `prepare`, `preprepare`, and `postprepare` scripts are now removed from the published `package.json`.
 
