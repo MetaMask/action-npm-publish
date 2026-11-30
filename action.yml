@@ -48,6 +48,34 @@ outputs:
 runs:
   using: 'composite'
   steps:
+    - name: Check the inputs
+      shell: bash
+      run: |
+        if [[ "$DRY_RUN" != "true" && "$DRY_RUN" != "false" ]]; then
+          echo "::error::'dry-run' must be set to \"true\" or \"false\"."
+          exit 1
+        fi
+
+        if [[ "$PROVENANCE" != "true" && "$PROVENANCE" != "false" ]]; then
+          echo "::error::'provenance' must be set to \"true\" or \"false\"."
+          exit 1
+        fi
+
+        if [[ ! "$NPM_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+          echo "::error::'npm-tag' is not a valid tag."
+          exit 1
+        fi
+
+        if [[ "$DRY_RUN" = "false" && ! "$ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
+          echo "::error::'artifact-id' is required to publish. Pass the \`artifact-id\` output of the dry run."
+          exit 1
+        fi
+      env:
+        DRY_RUN: ${{ inputs.dry-run }}
+        PROVENANCE: ${{ inputs.provenance }}
+        NPM_TAG: ${{ inputs.npm-tag }}
+        ARTIFACT_ID: ${{ inputs.artifact-id }}
+
     - name: Sanitize Yarn configuration
       if: inputs.dry-run == 'true'
       shell: bash
@@ -75,17 +103,6 @@ runs:
         retention-days: 4
         path: ${{ runner.temp }}/npm-tarballs/*.tgz
         if-no-files-found: error
-
-    - name: Check the artifact ID
-      if: inputs.dry-run != 'true'
-      shell: bash
-      run: |
-        if [[ ! "$ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
-          echo "::error::'artifact-id' is required to publish. Pass the \`artifact-id\` output of the dry run."
-          exit 1
-        fi
-      env:
-        ARTIFACT_ID: ${{ inputs.artifact-id }}
 
     - name: Download tarballs
       if: inputs.dry-run != 'true'

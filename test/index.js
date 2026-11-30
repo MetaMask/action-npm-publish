@@ -97,11 +97,6 @@ test('should only have 15 devDependency from now until forever', async (tapzero)
   tapzero.equal(length, 15);
 });
 
-test('throws an error when dry-run is not set', async (tapzero) => {
-  const { code } = await run('main.sh', { PUBLISH_NPM_TAG: 'latest' });
-  tapzero.equal(code, 1);
-});
-
 test('throws an error when there is no tarballs directory', async (tapzero) => {
   const { code } = await run('main.sh', {
     DRY_RUN: 'true',

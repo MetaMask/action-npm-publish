@@ -9,16 +9,6 @@ fi
 
 script_path=$( cd "$(dirname "${BASH_SOURCE[0]}")" ; pwd -P )
 
-if [[ "$DRY_RUN" != "true" && "$DRY_RUN" != "false" ]]; then
-  echo "::error::'dry-run' must be set to \"true\" or \"false\"."
-  exit 1
-fi
-
-if [[ -z "$PUBLISH_NPM_TAG" ]]; then
-  echo "::error::'npm-tag' not set."
-  exit 1
-fi
-
 if [[ -n "$GITHUB_SHA" && -n "$GITHUB_REPOSITORY" ]]; then
   pr_url=$(gh api "/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
     --jq '.[0].html_url // empty' 2>/dev/null || true)
