@@ -189,8 +189,13 @@ test('reports the files that changed since the latest version', async (tapzero) 
   const summary = path.join(await createDirectory(), 'summary.md');
 
   const { code, stdout } = await run(
-    'report.sh',
-    { TARBALLS_DIRECTORY: directory, GITHUB_STEP_SUMMARY: summary },
+    'publish.sh',
+    {
+      TARBALLS_DIRECTORY: directory,
+      GITHUB_STEP_SUMMARY: summary,
+      DRY_RUN: 'true',
+      PUBLISH_NPM_TAG: 'latest',
+    },
     getFakeNpm(true),
   );
 
@@ -199,7 +204,13 @@ test('reports the files that changed since the latest version', async (tapzero) 
 
   tapzero.equal(code, 0);
   tapzero.equal(stdout.includes('dist/index.js'), true);
-  tapzero.equal(contents.includes('Files changed since `0.9.0` (1)'), true);
+  tapzero.equal(contents.includes('<summary>Files (1)</summary>'), true);
+  tapzero.equal(
+    contents.includes(
+      '<summary>Files changed since <code>0.9.0</code> (1)</summary>',
+    ),
+    true,
+  );
   tapzero.equal(diff.includes('+++ b/dist/index.js'), true);
 });
 
@@ -209,15 +220,21 @@ test('does not compare packages that have not been published before', async (tap
   const summary = path.join(await createDirectory(), 'summary.md');
 
   const { code } = await run(
-    'report.sh',
-    { TARBALLS_DIRECTORY: directory, GITHUB_STEP_SUMMARY: summary },
+    'publish.sh',
+    {
+      TARBALLS_DIRECTORY: directory,
+      GITHUB_STEP_SUMMARY: summary,
+      DRY_RUN: 'true',
+      PUBLISH_NPM_TAG: 'latest',
+    },
     getFakeNpm(false),
   );
 
   const contents = await readFile(summary, 'utf8');
 
   tapzero.equal(code, 0);
-  tapzero.equal(contents.includes('has not been published before'), true);
+  tapzero.equal(contents.includes('there are no changes to show'), true);
+  tapzero.equal(contents.includes('Files changed since'), false);
 });
 
 test('does not warn about packages that have been published before', async (tapzero) => {
