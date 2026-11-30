@@ -297,6 +297,83 @@ jobs:
 
           exit "$failed"
 
+  test-dry-run-polyrepo:
+    name: Test packing in a dry run (polyrepo)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout action repository
+        uses: actions/checkout@v6
+        with:
+          path: action-npm-publish
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Create Git history
+        # The package is the root of the project, and has no `workspaces`. The
+        # release commit bumps its version.
+        run: |
+          corepack enable
+
+          git init --quiet
+          git config user.name test
+          git config user.email test@example.com
+
+          cat > package.json <<'EOF'
+          {
+            "name": "polyrepo-test",
+            "version": "1.0.0",
+            "files": ["dist/"],
+            "packageManager": "yarn@4.16.0+sha256.ba05224324578801b9cc98170d64aa50b9a36733b440fb0942306da3fbbdc7d1"
+          }
+          EOF
+          echo "nodeLinker: node-modules" > .yarnrc.yml
+          touch yarn.lock
+
+          yarn install --no-immutable
+
+          git add package.json .yarnrc.yml yarn.lock
+          git commit --quiet --message "Base"
+
+          jq '.version = "1.1.0"' package.json > package.json.tmp
+          mv package.json.tmp package.json
+          git commit --quiet --all --message "Release"
+
+          # The build output, which is not in Git.
+          mkdir dist
+          echo "module.exports = {};" > dist/index.js
+      - name: Dry run publish
+        id: dry-run
+        uses: ./action-npm-publish
+        with:
+          dry-run: true
+          artifact-name: dry-run-polyrepo-test
+      - name: Check the tarball and the checksums
+        env:
+          CHECKSUMS: ${{ steps.dry-run.outputs.checksums }}
+          DIRECTORY: ${{ runner.temp }}/npm-tarballs
+        run: |
+          failed=0
+
+          tarball="$DIRECTORY/polyrepo-test-1.1.0.tgz"
+          if [[ "$(find "$DIRECTORY" -maxdepth 1 -name '*.tgz' | wc -l)" -ne 1 || ! -f "$tarball" ]]; then
+            echo "::error::Expected only polyrepo-test-1.1.0.tgz."
+            failed=1
+          elif ! tar -tzf "$tarball" | grep -qx "package/dist/index.js"; then
+            echo "::error::The tarball doesn't have the build output."
+            failed=1
+          fi
+
+          if [[ -f "$tarball" ]]; then
+            integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
+            if [[ "$CHECKSUMS" != "polyrepo-test@1.1.0 $integrity" ]]; then
+              echo "::error::Unexpected checksums: ${CHECKSUMS}"
+              failed=1
+            fi
+          fi
+
+          exit "$failed"
+
   test-publish:
     name: Test publishing the tarballs of a dry run
     needs: test-dry-run
