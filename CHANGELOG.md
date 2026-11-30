@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING:** Pack in the dry run, and publish the tarballs it packed ([#156](https://github.com/MetaMask/action-npm-publish/pull/156))
   - With `dry-run: true`, the action packs the packages whose `version` differs from the version in the commit before the push (`github.event.before`, or the parent commit), uploads the tarballs as an artifact, and outputs its ID as `artifact-id`. It fails if no package is released.
   - The new `base` input sets the commit to compare to. It defaults to `github.event.before`, or the parent commit.
-  - The action checks the `dry-run`, `provenance`, and `npm-tag` inputs before it does anything else. `provenance` must be `true` or `false`, where any other value used to turn it off.
+  - The action checks the `dry-run` and `npm-tag` inputs before it does anything else.
   - With `dry-run: false`, the action downloads that artifact, and publishes the tarballs with `npm stage publish --ignore-scripts`. It needs no checkout and no Yarn.
   - The new `artifact-id` input is required with `dry-run: false`. Pass the `artifact-id` output of the dry run. The artifact is downloaded by its ID, so the action fails if it was replaced under the same name since the dry run.
   - Each tarball is checked before it is published: it may only set `access` and `registry` in `publishConfig`, with the registry `https://registry.npmjs.org`.
@@ -43,6 +43,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The dry run no longer installs anything from npm, and a package that can't be compared gets a warning instead of failing the dry run.
 - Remove more lifecycle scripts from packages before publishing ([#145](https://github.com/MetaMask/action-npm-publish/pull/145))
   - In addition to `prepublish`, `prepublishOnly`, `prepack`, and `postpack`, the `publish`, `postpublish`, `pack`, `prepare`, `preprepare`, and `postprepare` scripts are now removed from the published `package.json`.
+
+### Removed
+
+- **BREAKING:** Remove the `provenance` input ([#160](https://github.com/MetaMask/action-npm-publish/pull/160))
+  - Packages from public repositories are always published with provenance. npm adds provenance by default when publishing with OIDC, so `provenance: false` didn't turn it off. Packages from private repositories are published without provenance, because npm doesn't support it for them.
 
 ### Fixed
 
