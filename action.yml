@@ -27,7 +27,7 @@ inputs:
     description: 'The Slack channel to post in'
     required: false
   dry-run:
-    description: 'Whether to do a dry run. A dry run packs the packages that changed in the commit, uploads the tarballs as an artifact, and reports what would be published. Without a dry run, the action publishes the tarballs from that artifact, and needs no checkout and no Yarn. Must be "true" or "false".'
+    description: 'Whether to do a dry run. Must be "true" or "false". A dry run packs the packages that changed in the commit, uploads the tarballs as an artifact, and reports what would be published. Every release needs a dry run first, because publishing ("false") only publishes the tarballs of an earlier dry run, set with `artifact-id`.'
     required: true
   base:
     description: 'The commit to compare the current commit to, to select the packages to release. Only used for a dry run. Defaults to the commit before the push (`github.event.before`), or the parent of the current commit if that is not available. The commit is fetched if needed.'
