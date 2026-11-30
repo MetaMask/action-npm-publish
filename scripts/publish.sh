@@ -42,11 +42,16 @@ read_manifest() {
   tar -xzOf "$1" package/package.json | jq --raw-output "$2"
 }
 
+# Runs `npm` with the arguments. Note that we're `cd`ing into /tmp before
+# running `npm` to avoid any issues with Corepack detecting Yarn.
+run_npm() {
+  (cd /tmp && npm "$@")
+}
+
 # Prints the latest published version of a package (`$1`), or nothing if it has
-# never been published. Note that we're `cd`ing into /tmp before running
-# `npm view` to avoid any issues with Corepack detecting Yarn.
+# never been published.
 get_latest_version() {
-  (cd /tmp && npm view "$1" --workspaces false --json 2>/dev/null | jq --raw-output '.version // empty') || true
+  (run_npm view "$1" --workspaces false --json 2>/dev/null | jq --raw-output '.version // empty') || true
 }
 
 # Succeeds if the package (`$1`) has never been published.
@@ -157,7 +162,7 @@ report_changes() {
     return
   fi
 
-  if ! (cd /tmp && npm diff --ignore-scripts --diff="${name}@${latest_version}" --diff="$tarball") > "$diff_path"; then
+  if ! run_npm diff --ignore-scripts --diff="${name}@${latest_version}" --diff="$tarball" > "$diff_path"; then
     rm -f "$diff_path"
     echo "::warning::${name}@${version} could not be compared to ${latest_version}."
     if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
@@ -332,9 +337,8 @@ for tarball in "${pending_tarballs[@]}"; do
   # Unset the auth token and use an empty user configuration, because a token
   # can interfere with OIDC publishing (see #123).
   (
-    cd /tmp
-    env -u NODE_AUTH_TOKEN npm_config_userconfig=/dev/null \
-      npm stage publish "$tarball" "${flags[@]}"
+    unset NODE_AUTH_TOKEN
+    npm_config_userconfig=/dev/null run_npm stage publish "$tarball" "${flags[@]}"
   )
 
   echo "::endgroup::"
