@@ -183,6 +183,43 @@ test('warns about new packages at the top of the job summary', async (tapzero) =
   tapzero.equal(stdout.includes('::warning::'), true);
 });
 
+test('reports the files that changed since the latest version', async (tapzero) => {
+  const directory = await createDirectory();
+  await createTarball(directory, { name: 'old-package', version: '1.0.0' });
+  const summary = path.join(await createDirectory(), 'summary.md');
+
+  const { code, stdout } = await run(
+    'report.sh',
+    { TARBALLS_DIRECTORY: directory, GITHUB_STEP_SUMMARY: summary },
+    getFakeNpm(true),
+  );
+
+  const contents = await readFile(summary, 'utf8');
+  const diff = await readFile(path.join(directory, 'old-package.diff'), 'utf8');
+
+  tapzero.equal(code, 0);
+  tapzero.equal(stdout.includes('dist/index.js'), true);
+  tapzero.equal(contents.includes('Files changed since `0.9.0` (1)'), true);
+  tapzero.equal(diff.includes('+++ b/dist/index.js'), true);
+});
+
+test('does not compare packages that have not been published before', async (tapzero) => {
+  const directory = await createDirectory();
+  await createTarball(directory, { name: 'new-package', version: '1.0.0' });
+  const summary = path.join(await createDirectory(), 'summary.md');
+
+  const { code } = await run(
+    'report.sh',
+    { TARBALLS_DIRECTORY: directory, GITHUB_STEP_SUMMARY: summary },
+    getFakeNpm(false),
+  );
+
+  const contents = await readFile(summary, 'utf8');
+
+  tapzero.equal(code, 0);
+  tapzero.equal(contents.includes('has not been published before'), true);
+});
+
 test('does not warn about packages that have been published before', async (tapzero) => {
   const directory = await createDirectory();
   await createTarball(directory, { name: 'old-package', version: '1.0.0' });

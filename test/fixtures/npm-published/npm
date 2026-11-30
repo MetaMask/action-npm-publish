@@ -2,7 +2,16 @@
 
 # A fake `npm` for a package that has been published in version 0.9.0, but not
 # in the version that is released. `npm view <name>` prints the latest version,
-# and `npm view <name>@<version>` fails.
+# and `npm view <name>@<version>` fails. `npm diff` reports that `dist/index.js`
+# changed.
+if [ "$1" = "diff" ]; then
+  case "$*" in
+    *--diff-name-only*) echo 'dist/index.js' ;;
+    *) printf -- '--- a/dist/index.js\n+++ b/dist/index.js\n' ;;
+  esac
+  exit 0
+fi
+
 case "$2" in
   *@*) exit 1 ;;
   *) echo '{"version":"0.9.0"}' ;;
