@@ -71,15 +71,23 @@ async function createDirectory() {
  * @param {string} directory - The directory to create the tarball in.
  * @param {{ name: string, version: string, [key: string]: unknown }} manifest -
  * The contents of the `package.json` in the tarball.
+ * @param {string[]} [files] - The paths of other (empty) files in the tarball,
+ * relative to the package.
  * @returns {Promise<string>} The path of the tarball.
  */
-async function createTarball(directory, manifest) {
+async function createTarball(directory, manifest, files = []) {
   const work = await mkdtemp(path.join(os.tmpdir(), 'work-'));
   await mkdir(path.join(work, 'package'));
   await writeFile(
     path.join(work, 'package', 'package.json'),
     JSON.stringify(manifest),
   );
+
+  for (const file of files) {
+    const filePath = path.join(work, 'package', file);
+    await mkdir(path.dirname(filePath), { recursive: true });
+    await writeFile(filePath, '');
+  }
 
   const file = path.join(directory, `${manifest.name.replace('/', '-')}.tgz`);
   await execFileAsync('tar', ['-czf', file, '-C', work, 'package']);
@@ -156,6 +164,65 @@ test('does not publish a tarball that changes where it is published to', async (
 
   tapzero.equal(code, 1);
   tapzero.equal(stdout.includes("can't be published"), true);
+});
+
+test('turns off workflow commands while printing the files in a tarball', async (tapzero) => {
+  const directory = await createDirectory();
+  await createTarball(directory, { name: 'a', version: '1.0.0' }, [
+    '::warning::injected',
+    'dist/a\n::warning::injected',
+  ]);
+
+  const { code, stdout } = await run(
+    'publish.sh',
+    {
+      TARBALLS_DIRECTORY: directory,
+      DRY_RUN: 'true',
+      PUBLISH_NPM_TAG: 'latest',
+    },
+    getFakeNpm(false),
+  );
+
+  const lines = stdout.split('\n');
+  const index = lines.indexOf('::warning::injected');
+  const start = lines.findIndex((line) => line.startsWith('::stop-commands::'));
+  const token = lines[start]?.slice('::stop-commands::'.length);
+  const end = lines.indexOf(`::${token}::`);
+
+  tapzero.equal(code, 0);
+  tapzero.equal(start === -1, false);
+  tapzero.equal(start < index && index < end, true);
+
+  // `tar` prints the newline as an escape sequence, so the second path is on a
+  // line of its own.
+  tapzero.equal(lines.includes('dist/a\\n::warning::injected'), true);
+});
+
+test('makes the code block in the job summary longer than any backticks in it', async (tapzero) => {
+  const directory = await createDirectory();
+  await createTarball(directory, { name: 'a', version: '1.0.0' }, [
+    'dist/````',
+  ]);
+  const summary = path.join(await createDirectory(), 'summary.md');
+
+  const { code } = await run(
+    'publish.sh',
+    {
+      TARBALLS_DIRECTORY: directory,
+      GITHUB_STEP_SUMMARY: summary,
+      DRY_RUN: 'true',
+      PUBLISH_NPM_TAG: 'latest',
+    },
+    getFakeNpm(false),
+  );
+
+  const contents = await readFile(summary, 'utf8');
+
+  tapzero.equal(code, 0);
+  tapzero.equal(
+    contents.includes('`````\ndist/````\npackage.json\n`````\n'),
+    true,
+  );
 });
 
 test('warns about new packages at the top of the job summary', async (tapzero) => {

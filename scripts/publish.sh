@@ -59,18 +59,40 @@ is_new_package() {
   [[ -z "$(get_latest_version "$1")" ]]
 }
 
+# Prints text from a tarball (`$1`), e.g., the paths of the files in it, to the
+# log, with workflow commands turned off, so a line that starts with `::` is not
+# a command for the runner.
+print_untrusted() {
+  local token
+  token="$(openssl rand -hex 16)"
+
+  echo "::stop-commands::${token}"
+  echo "$1"
+  echo "::${token}::"
+}
+
 # Appends a collapsed section to the job summary, with a title (`$1`, which may
 # contain HTML) and a code block with the contents (`$2`), optionally with a
 # language for syntax highlighting (`$3`).
+#
+# The contents may come from a tarball, e.g., the paths of the files in it. A
+# code block only ends at a line that starts with at least as many backticks as
+# the fence that opened it, so the fence is made longer than any run of
+# backticks in the contents.
 add_summary_details() {
+  local fence='```'
+  while [[ "$2" == *"$fence"* ]]; do
+    fence+='`'
+  done
+
   if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
     {
       echo "<details>"
       echo "<summary>$1</summary>"
       echo
-      echo "\`\`\`${3:-}"
+      echo "${fence}${3:-}"
       echo "$2"
-      echo '```'
+      echo "$fence"
       echo
       echo "</details>"
       echo
@@ -184,7 +206,7 @@ report_changes() {
   local counts="${added} added, ${modified} modified, ${deleted} deleted"
 
   echo "::group::Files changed in ${name}@${version} since ${latest_version} (${counts})"
-  echo "$files"
+  print_untrusted "$files"
   echo "::endgroup::"
 
   if [[ -z "$files" ]]; then
@@ -233,7 +255,7 @@ report_package() {
   count="$(grep -c . <<< "$files" || true)"
 
   echo "::group::Files in ${name}@${version} (${count})"
-  echo "$files"
+  print_untrusted "$files"
   echo "::endgroup::"
 
   add_summary_details "Files (${count})" "$files"
