@@ -161,6 +161,8 @@ You can read more about these option in the [API](#API) section below
 
 - **`artifact-id`** _(required if `dry-run` is `false`)_. The `artifact-id` output of the dry run. The action only publishes the tarballs in that artifact.
 
+- **`base`** _(optional)_. The commit to compare the current commit to, to select the packages to release: the packages whose `version` differs. Only used for a dry run. Defaults to the commit before the push (`github.event.before`), or the parent of the current commit if that isn't available, e.g., for the first push of a branch. The action fetches the commit if it isn't available, using the token of the workflow (which needs the `contents: read` permission). Set it if you run the dry run for an event where `github.event.before` isn't the commit that you want to compare to.
+
 - **`artifact-name`** _(optional)_. The name of the artifact that the dry run uploads the tarballs to. Defaults to `npm-tarballs`.
 
 - **`npm-tag`** _(optional)_. The npm tag to publish to. Defaults to `latest`.

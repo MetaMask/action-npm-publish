@@ -29,6 +29,9 @@ inputs:
   dry-run:
     description: 'Whether to do a dry run. A dry run packs the packages that changed in the commit, uploads the tarballs as an artifact, and reports what would be published. Without a dry run, the action publishes the tarballs from that artifact, and needs no checkout and no Yarn. Must be "true" or "false".'
     required: true
+  base:
+    description: 'The commit to compare the current commit to, to select the packages to release. Only used for a dry run. Defaults to the commit before the push (`github.event.before`), or the parent of the current commit if that is not available. The commit is fetched if needed.'
+    required: false
   artifact-id:
     description: 'The `artifact-id` output of the dry run. Required if `dry-run` is "false": the action only publishes the tarballs in that artifact.'
     required: false
@@ -60,7 +63,7 @@ runs:
       env:
         YARN_IGNORE_PATH: '1'
         TARBALLS_DIRECTORY: ${{ runner.temp }}/npm-tarballs
-        SELECT_BASE: ${{ github.event.before }}
+        SELECT_BASE: ${{ inputs.base || github.event.before }}
         GITHUB_TOKEN: ${{ github.token }}
 
     - name: Upload tarballs

@@ -181,6 +181,7 @@ jobs:
           YARN_NODE_LINKER: pnp
         with:
           dry-run: true
+          base: HEAD^
           artifact-name: sanitise-test
       - name: Check that no canaries ran
         run: |
@@ -265,6 +266,7 @@ jobs:
         uses: ./action-npm-publish
         with:
           dry-run: true
+          base: HEAD^
           artifact-name: dry-run-test
       - name: Check the tarballs and the artifact ID
         env:
@@ -336,6 +338,7 @@ jobs:
         uses: ./action-npm-publish
         with:
           dry-run: true
+          base: HEAD^
           artifact-name: dry-run-polyrepo-test
       - name: Check the tarball
         env:
