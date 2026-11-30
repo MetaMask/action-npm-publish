@@ -20,7 +20,7 @@ Yarn runs code from the repository: plugins, `yarnPath` releases, and lifecycle 
 - `YARN_*` environment variables override the configuration file, so they are unset before Yarn runs. If you set a Yarn setting through an environment variable (e.g., `YARN_NPM_PUBLISH_REGISTRY`) in the job with the dry run, it has no effect.
 - The lifecycle scripts that Yarn or npm may run when packing or publishing (e.g., `prepublish`, `prepack`, and `postpack`) are removed from the `package.json` of every package that may be released. These scripts do not run, so any build step must happen before the dry run.
 
-Sanitising is not a boundary against code that already ran in the same job: a build step can change environment variables, `PATH`, and the files of this action. Run the dry run in a job that did not run the build, and only restore the build output that the packages need, as in the [example](#publish-with-oidc) below.
+Sanitising is not a boundary against code that already ran in the same job: a build step can change environment variables, `PATH`, and the files of this action. Run the dry run in a job that did not run the build, as in the [example](#publish-with-oidc) below. The build job only uploads `node_modules/.yarn-state.yml` and `packages/*/dist`, and the dry-run job downloads that artifact by its ID. The artifact can then only add files to those paths in the checkout, and not overwrite the manifests. If the build job uploads more, e.g., `packages`, restore only the paths that the packages need instead.
 
 The job that publishes runs no code from the repository. It only publishes tarballs that:
 
@@ -81,14 +81,6 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           artifact-ids: ${{ needs.build.outputs.build-output-id }}
-          path: ${{ runner.temp }}/build-output
-      - name: Restore the build output
-        run: |
-          mkdir -p node_modules
-          cp "$RUNNER_TEMP/build-output/node_modules/.yarn-state.yml" node_modules/.yarn-state.yml
-          for dist in "$RUNNER_TEMP"/build-output/packages/*/dist; do
-            cp -R "$dist" "packages/$(basename "$(dirname "$dist")")/"
-          done
       - id: dry-run
         uses: MetaMask/action-npm-publish@v8
         with:
