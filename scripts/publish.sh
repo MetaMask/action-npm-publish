@@ -147,21 +147,21 @@ report_changes() {
   local version="$3"
   local diff_path="${tarball%.tgz}.diff"
 
-  local latest
-  latest="$(get_latest_version "$name")"
+  local latest_version
+  latest_version="$(get_latest_version "$name")"
 
-  if [[ -z "$latest" ]]; then
+  if [[ -z "$latest_version" ]]; then
     if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
       printf -- 'This package has not been published before, so there are no changes to show.\n\n' >> "$GITHUB_STEP_SUMMARY"
     fi
     return
   fi
 
-  if ! (cd /tmp && npm diff --ignore-scripts --diff="${name}@${latest}" --diff="$tarball") > "$diff_path"; then
+  if ! (cd /tmp && npm diff --ignore-scripts --diff="${name}@${latest_version}" --diff="$tarball") > "$diff_path"; then
     rm -f "$diff_path"
-    echo "::warning::${name}@${version} could not be compared to ${latest}."
+    echo "::warning::${name}@${version} could not be compared to ${latest_version}."
     if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
-      printf -- "This package could not be compared to \`%s\`.\n\n" "$latest" >> "$GITHUB_STEP_SUMMARY"
+      printf -- "This package could not be compared to \`%s\`.\n\n" "$latest_version" >> "$GITHUB_STEP_SUMMARY"
     fi
     return
   fi
@@ -178,16 +178,16 @@ report_changes() {
 
   local counts="${added} added, ${modified} modified, ${deleted} deleted"
 
-  echo "::group::Files changed in ${name}@${version} since ${latest} (${counts})"
+  echo "::group::Files changed in ${name}@${version} since ${latest_version} (${counts})"
   echo "$files"
   echo "::endgroup::"
 
   if [[ -z "$files" ]]; then
     if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
-      printf -- "No files changed since \`%s\`.\n\n" "$latest" >> "$GITHUB_STEP_SUMMARY"
+      printf -- "No files changed since \`%s\`.\n\n" "$latest_version" >> "$GITHUB_STEP_SUMMARY"
     fi
   else
-    summary_details "Files changed since <code>${latest}</code> (${counts})" "$files" diff
+    summary_details "Files changed since <code>${latest_version}</code> (${counts})" "$files" diff
   fi
 }
 
