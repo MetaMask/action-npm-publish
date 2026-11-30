@@ -78,8 +78,6 @@ jobs:
           is-high-risk-environment: true
           persist-credentials: false
           skip-install: true
-      # Download by ID, so that an artifact that replaced it under the same name
-      # isn't used.
       - uses: actions/download-artifact@v8
         with:
           artifact-ids: ${{ needs.build.outputs.build-output-id }}
