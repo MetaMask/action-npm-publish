@@ -281,7 +281,7 @@ test('reports the files that changed since the latest version', async (tapzero) 
   await createTarball(directory, { name: 'old-package', version: '1.0.0' });
   const summary = path.join(await createDirectory(), 'summary.md');
 
-  const { code, stdout } = await run(
+  const { code } = await run(
     'publish.sh',
     {
       TARBALLS_DIRECTORY: directory,
@@ -298,10 +298,11 @@ test('reports the files that changed since the latest version', async (tapzero) 
   tapzero.equal(code, 0);
   // The files are sorted by path, with their status.
   tapzero.equal(
-    stdout.includes('! dist/index.js\n+ dist/new.js\n- dist/old.js'),
+    contents.includes(
+      '```diff\n! dist/index.js\n+ dist/new.js\n- dist/old.js\n',
+    ),
     true,
   );
-  tapzero.equal(contents.includes('```diff\n! dist/index.js\n'), true);
   tapzero.equal(contents.includes('<summary>Files (1)</summary>'), true);
   tapzero.equal(
     contents.includes(

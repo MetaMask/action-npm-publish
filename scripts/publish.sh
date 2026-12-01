@@ -124,7 +124,7 @@ report_release() {
     {
       if [[ ${#new_packages[@]} -gt 0 ]]; then
         echo "> [!WARNING]"
-        echo "> These packages have not been published before, and the action can't publish them. Publish them manually, and configure OIDC for them, before approving the release:"
+        echo "> These packages have not been published before, and the action can't publish them. [Publish them manually, and configure OIDC for them](https://app.notion.com/p/metamask-consensys/NPM-publishing-with-OIDC-374f86d67d68805583e9f824ff5ff18e#374f86d67d6880a7918dd47dccf9a7a2), before approving the release:"
         echo ">"
         printf -- "> - \`%s\`\n" "${new_packages[@]}"
         echo
@@ -196,24 +196,18 @@ report_changes() {
   local files
   files="$(list_changes "$diff_path")"
 
-  local added
-  local modified
-  local deleted
-  added="$(grep -c '^+ ' <<< "$files" || true)"
-  modified="$(grep -c '^! ' <<< "$files" || true)"
-  deleted="$(grep -c '^- ' <<< "$files" || true)"
-
-  local counts="${added} added, ${modified} modified, ${deleted} deleted"
-
-  echo "::group::Files changed in ${name}@${version} since ${latest_version} (${counts})"
-  print_untrusted "$files"
-  echo "::endgroup::"
-
   if [[ -z "$files" ]]; then
     if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
       printf -- "No files changed since \`%s\`.\n\n" "$latest_version" >> "$GITHUB_STEP_SUMMARY"
     fi
   else
+    local added
+    local modified
+    local deleted
+    added="$(grep -c '^+ ' <<< "$files" || true)"
+    modified="$(grep -c '^! ' <<< "$files" || true)"
+    deleted="$(grep -c '^- ' <<< "$files" || true)"
+    local counts="${added} added, ${modified} modified, ${deleted} deleted"
     add_summary_details "Files changed since <code>${latest_version}</code> (${counts})" "$files" diff
   fi
 }
