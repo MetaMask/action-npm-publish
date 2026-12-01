@@ -7,15 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.0.0]
+
 ### Added
 
-- Add release details and the files in each tarball to the dry run ([#156](https://github.com/MetaMask/action-npm-publish/pull/156))
+- Add release details and the files in each tarball to the dry run ([#156](https://github.com/MetaMask/action-npm-publish/pull/156), [#166](https://github.com/MetaMask/action-npm-publish/pull/166))
   - The job summary starts with a link to the pull request, if there is one, and the packages that are released.
   - The job summary shows the checksum and the integrity of each tarball, and the log and the job summary list the files in each tarball, so they can be reviewed before approving the release.
   - Packages that have never been published are listed in a warning at the top of the job summary, because the action can't publish them.
   - The "Approve on GitHub" button in the Slack message links to the job summary of the dry run, instead of to the top of the run.
-- Link the release pull request in the Slack message ([#159](https://github.com/MetaMask/action-npm-publish/pull/159))
-- Add a reusable workflow that builds, packs, and publishes in separate jobs
+- Add a reusable workflow that builds, packs, and publishes in separate jobs ([#165](https://github.com/MetaMask/action-npm-publish/pull/165))
   - Call it with `uses: MetaMask/action-npm-publish/.github/workflows/publish.yml@v8`. It has the `build-command`, `build-patterns`, and `npm-tag` inputs, and the optional `SLACK_WEBHOOK_URL` secret.
   - The dry run only restores the files that match `build-patterns` from the build job, and the job that publishes uses the `npm-publish` environment.
 
@@ -30,15 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Each tarball is checked before it is published: it may only set `access` and `registry` in `publishConfig`, with the registry `https://registry.npmjs.org`.
   - The new `artifact-name` input sets the name of the artifact (`npm-tarballs` by default). The report with the diffs of a dry run is uploaded as `<artifact-name>-report`.
   - The dry run needs the project to be built, and should run in a job that did not run the build. See the README for an example.
-- **BREAKING:** Remove the `staged-publish` input and always use staged publishing ([#154](https://github.com/MetaMask/action-npm-publish/pull/154))
-  - Packages are always published with `--staged`, so they must be approved on npm before they are published.
-- **BREAKING:** Remove the `npm-token` input and only publish with OIDC ([#149](https://github.com/MetaMask/action-npm-publish/pull/149))
-  - With `dry-run: false`, the action fails if a package hasn't been published before, because OIDC can only be configured for an existing package. Publish new packages once yourself first.
-  - `YARN_NPM_AUTH_TOKEN` is no longer kept when the action unsets the `YARN_*` variables.
 - **BREAKING:** Require the `dry-run` input, which must be `true` or `false` ([#148](https://github.com/MetaMask/action-npm-publish/pull/148))
   - The action no longer performs a dry run when a token or OIDC isn't available. With `dry-run: false`, it fails instead.
 - **BREAKING:** Prefix the Slack inputs with `slack-` ([#157](https://github.com/MetaMask/action-npm-publish/pull/157))
   - `icon-url` is now `slack-icon-url`, `username` is now `slack-username`, `subteam` is now `slack-subteam`, and `channel` is now `slack-channel`. The old names are no longer used, so they are ignored if you still set them.
+- Redesign the publish notification ([#153](https://github.com/MetaMask/action-npm-publish/pull/153), [#159](https://github.com/MetaMask/action-npm-publish/pull/159), [#164](https://github.com/MetaMask/action-npm-publish/pull/164), [#167](https://github.com/MetaMask/action-npm-publish/pull/167))
 - Mention the `@metamask-npm-publishers` group in the Slack message by default ([#159](https://github.com/MetaMask/action-npm-publish/pull/159))
   - `slack-subteam` now defaults to `S042S7RE4AE`. Set it to an empty string to not mention anyone.
 - Compare packages with `npm diff` instead of `pkdiff` in the dry-run report ([#158](https://github.com/MetaMask/action-npm-publish/pull/158))
@@ -56,6 +53,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **BREAKING:** Remove the `provenance` input ([#160](https://github.com/MetaMask/action-npm-publish/pull/160))
   - Packages from public repositories are always published with provenance. npm adds provenance by default when publishing with OIDC, so `provenance: false` didn't turn it off. Packages from private repositories are published without provenance, because npm doesn't support it for them.
+- **BREAKING:** Remove the `staged-publish` input and always use staged publishing ([#154](https://github.com/MetaMask/action-npm-publish/pull/154))
+  - Packages are always published with `--staged`, so they must be approved on npm before they are published.
+- **BREAKING:** Remove the `npm-token` input and only publish with OIDC ([#149](https://github.com/MetaMask/action-npm-publish/pull/149))
+  - With `dry-run: false`, the action fails if a package hasn't been published before, because OIDC can only be configured for an existing package. Publish new packages once yourself first.
+  - `YARN_NPM_AUTH_TOKEN` is no longer kept when the action unsets the `YARN_*` variables.
 
 ### Fixed
 
@@ -334,7 +336,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release ([#1](https://github.com/MetaMask/action-npm-publish/pull/1))
 
-[Unreleased]: https://github.com/MetaMask/action-npm-publish/compare/v7.0.0...HEAD
+[Unreleased]: https://github.com/MetaMask/action-npm-publish/compare/v8.0.0...HEAD
+[8.0.0]: https://github.com/MetaMask/action-npm-publish/compare/v7.0.0...v8.0.0
 [7.0.0]: https://github.com/MetaMask/action-npm-publish/compare/v6.5.0...v7.0.0
 [6.5.0]: https://github.com/MetaMask/action-npm-publish/compare/v6.4.0...v6.5.0
 [6.4.0]: https://github.com/MetaMask/action-npm-publish/compare/v6.3.0...v6.4.0
