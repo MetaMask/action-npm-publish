@@ -225,6 +225,32 @@ test('makes the code block in the job summary longer than any backticks in it', 
   );
 });
 
+test('does not publish anything if a package has not been published before', async (tapzero) => {
+  const directory = await createDirectory();
+  await createTarball(directory, { name: 'a-old', version: '1.0.0' });
+  await createTarball(directory, { name: 'b-new', version: '1.0.0' });
+
+  const { code, stdout } = await run(
+    'publish.sh',
+    {
+      TARBALLS_DIRECTORY: directory,
+      DRY_RUN: 'false',
+      PUBLISH_NPM_TAG: 'latest',
+      ACTIONS_ID_TOKEN_REQUEST_URL: 'https://example.com',
+    },
+    path.join(__dirname, 'fixtures', 'npm-mixed'),
+  );
+
+  tapzero.equal(code, 1);
+  tapzero.equal(
+    stdout.includes(
+      '::error::These packages have not been published before: b-new@1.0.0.',
+    ),
+    true,
+  );
+  tapzero.equal(stdout.includes('Published'), false);
+});
+
 test('warns about new packages at the top of the job summary', async (tapzero) => {
   const directory = await createDirectory();
   await createTarball(directory, { name: 'new-package', version: '1.0.0' });
