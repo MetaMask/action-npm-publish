@@ -1,0 +1,132 @@
+name: Publish to npm
+
+# Builds, packs, and publishes the packages that were released in the commit,
+# in three jobs, so the jobs can't be combined in a way that defeats the
+# sanitising of the dry run:
+#
+# 1. `build` installs the dependencies, runs the build command if there is one,
+#    and uploads `node_modules/.yarn-state.yml` and the files that match the
+#    build patterns.
+# 2. `dry-run` checks out the repository without installing anything, restores
+#    only those files from the upload, and runs the action with `dry-run: true`.
+# 3. `publish` runs the action with `dry-run: false` in the `npm-publish`
+#    environment, which must require approval.
+#
+# The jobs use the action with `$/`, which resolves to this repository at the
+# commit of this workflow, and not to the repository that calls it. The action
+# always matches the version of the workflow that the caller pinned.
+
+on:
+  workflow_call:
+    inputs:
+      build-command:
+        description: 'The command that builds the packages. If it is not set, nothing is built.'
+        required: false
+        type: string
+      build-patterns:
+        description: 'Glob patterns for the files that the build command creates, one per line, relative to the root of the repository. If it is not set, only `node_modules/.yarn-state.yml` is passed to the dry run.'
+        required: false
+        type: string
+      npm-tag:
+        description: 'The npm tag to publish to.'
+        required: false
+        type: string
+        default: 'latest'
+    secrets:
+      SLACK_WEBHOOK_URL:
+        description: 'The incoming webhook URL to announce the release to Slack. Optional.'
+        required: false
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - name: Checkout and setup environment
+        uses: MetaMask/action-checkout-and-setup@v3
+        with:
+          is-high-risk-environment: true
+          persist-credentials: false
+
+      - name: Build
+        if: inputs.build-command != ''
+        run: bash -e -o pipefail -c "$BUILD_COMMAND"
+        env:
+          BUILD_COMMAND: ${{ inputs.build-command }}
+
+      - name: Upload build output
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-output
+          include-hidden-files: true
+          if-no-files-found: error
+          path: |
+            node_modules/.yarn-state.yml
+            ${{ inputs.build-patterns }}
+
+  dry-run:
+    name: Dry run
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      artifact-id: ${{ steps.dry-run.outputs.artifact-id }}
+    steps:
+      - name: Checkout and setup environment
+        uses: MetaMask/action-checkout-and-setup@v3
+        with:
+          is-high-risk-environment: true
+          persist-credentials: false
+          skip-install: true
+
+      - name: Download build output
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: ${{ runner.temp }}/build-output
+
+      - name: Restore build output
+        run: |
+          shopt -s nullglob
+          cd "$BUILD_OUTPUT"
+
+          # shellcheck disable=SC2086 # The patterns are expanded on purpose.
+          for path in node_modules/.yarn-state.yml $BUILD_PATTERNS; do
+            cp -R --parents "$path" "$GITHUB_WORKSPACE"
+          done
+        env:
+          BUILD_OUTPUT: ${{ runner.temp }}/build-output
+          BUILD_PATTERNS: ${{ inputs.build-patterns }}
+
+      - name: Dry run
+        id: dry-run
+        uses: $/
+        with:
+          dry-run: true
+          slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+  publish:
+    name: Publish
+    needs: dry-run
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: read
+    steps:
+      - name: Publish
+        uses: $/
+        with:
+          dry-run: false
+          npm-tag: ${{ inputs.npm-tag }}
+          artifact-id: ${{ needs.dry-run.outputs.artifact-id }}
