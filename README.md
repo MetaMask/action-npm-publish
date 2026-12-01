@@ -9,7 +9,7 @@ This is a GitHub action that handles publishing to NPM for a project that repres
 
 The job with the dry run needs the project checked out and built, **Yarn 4.16.0 or higher**, and the `node-modules` linker (`nodeLinker: node-modules`). The file `node_modules/.yarn-state.yml` must be present, which is generated when installing dependencies. The job that publishes needs neither a checkout nor Yarn.
 
-This action depends upon the action `slackapi/slack-github-action@007b2c3c751a190b6f0f040e47ed024deaa72844`. This action is authored by a Marketplace "verified creator". If your repository or organization restricts which actions can be used and does not allow Marketplace verified creators by default, ensure that this action is listed as an allowed action.
+This action depends upon the action `slackapi/slack-github-action@45a88b9581bfab2566dc881e2cd66d334e621e2c`. This action is authored by a Marketplace "verified creator". If your repository or organization restricts which actions can be used and does not allow Marketplace verified creators by default, ensure that this action is listed as an allowed action.
 
 ## Security
 
@@ -113,7 +113,7 @@ In dry run mode, nothing is published. The action packs the packages, uploads th
 
 OIDC is not necessary, and packages that haven't been published before are allowed. Without a dry run, the action downloads the artifact with the ID in `artifact-id`, and fails if there is no such artifact.
 
-### Slack announce
+### Slack announcements
 
 You can optionally send deployment announcements to Slack by providing a `slack-webhook-url` input:
 
@@ -122,36 +122,27 @@ The absolute minimum configuration for this is:
 ```yaml
 - uses: MetaMask/action-npm-publish@v8
   with:
-    dry-run: false
-    artifact-id: ${{ needs.dry-run.outputs.artifact-id }}
+    dry-run: true
     slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
 ```
 
-We've added the ability to customize the message posted in Slack and those optional inputs are as follows:
-
-- `slack-icon-url`
-- `slack-username`
-- `slack-subteam`
-- `slack-channel`
-
-example:
+The message can be customised with the `slack-icon-url`, `slack-username`, `slack-subteam`, and `slack-channel` inputs. By default, it mentions the `@metamask-npm-publishers` group. For example:
 
 ```yaml
 - uses: MetaMask/action-npm-publish@v8
   with:
-    dry-run: false
-    artifact-id: ${{ needs.dry-run.outputs.artifact-id }}
+    dry-run: true
     slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
     slack-icon-url: https://ricky.codes/me.jpg
     slack-username: rickybot
-    # re subteam, see: https://api.slack.com/reference/surfaces/formatting#mentioning-groups
-    slack-subteam: S042S7RE4AE # @metamask-npm-publishers
+    # The ID of a Slack user group, see: https://api.slack.com/reference/surfaces/formatting#mentioning-groups
+    slack-subteam: S042S7RE4AE
     slack-channel: dev-channel
 ```
 
-You can read more about these option in the [API](#API) section below
+You can read more about these options in the [API](#api) section below.
 
-![image](https://user-images.githubusercontent.com/675259/203841602-124d537d-7476-4263-a17c-6d05b68c37d0.png)
+![Example Slack announcement](./docs/slack-announcement.png)
 
 ## API
 
