@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Packages that have never been published are listed in a warning at the top of the job summary, because the action can't publish them.
   - The "Approve on GitHub" button in the Slack message links to the job summary of the dry run, instead of to the top of the run.
 - Link the release pull request in the Slack message ([#159](https://github.com/MetaMask/action-npm-publish/pull/159))
+- Add a reusable workflow that builds, packs, and publishes in separate jobs
+  - Call it with `uses: MetaMask/action-npm-publish/.github/workflows/publish.yml@v8`. It has the `build-command`, `build-patterns`, and `npm-tag` inputs, and the optional `SLACK_WEBHOOK_URL` secret.
+  - The dry run only restores the files that match `build-patterns` from the build job, and the job that publishes uses the `npm-publish` environment.
 
 ### Changed
 

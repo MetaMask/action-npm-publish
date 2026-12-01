@@ -7,3 +7,8 @@ paths:
       # `create-release-pr` has an empty string value for the `release-type`
       # input, which is intentional and valid.
       - 'string should not be empty'
+  .github/workflows/publish.yml:
+    ignore:
+      # actionlint doesn't support the self-repository syntax (`uses: $/`) yet:
+      # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+      - 'specifying action "\$/" in invalid format'

@@ -32,6 +32,35 @@ It doesn't check anything else in the tarballs. The dry run only packs packages 
 
 If you're in a hurry, take a look at the [`publish-release` workflow](https://github.com/MetaMask/metamask-module-template/blob/main/.github/workflows/publish-release.yml) from the [module template](https://github.com/MetaMask/metamask-module-template), which uses this action to publish appropriate packages whenever a release commit is merged, once in dry-run mode and once in "real" mode. (A release commit is a commit that changes the version of the primary package within the project, whether that is the sole package in the case of a polyrepo package, or the root package in the case of a monorepo.)
 
+### Reusable workflow
+
+The simplest way to use the action is the reusable workflow in this repository. It runs the build, the dry run, and the publish in separate jobs, as in the [example](#publish-with-oidc) below:
+
+```yaml
+jobs:
+  publish-npm:
+    uses: MetaMask/action-npm-publish/.github/workflows/publish.yml@v8
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: read
+    with:
+      build-command: yarn build
+      build-patterns: packages/*/dist
+    secrets:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+```
+
+The workflow has these inputs:
+
+- **`build-command`** _(optional)_. The command that builds the packages. If it is not set, nothing is built.
+- **`build-patterns`** _(optional)_. Glob patterns for the files that the build command creates, one per line, relative to the root of the repository (e.g., `packages/*/dist` in a monorepo, or `dist` in a polyrepo). Only the files that match are passed from the build to the dry run. If it is not set, only `node_modules/.yarn-state.yml` is passed.
+- **`npm-tag`** _(optional)_. The npm tag to publish to. Defaults to `latest`.
+
+The `SLACK_WEBHOOK_URL` secret is optional. The job that publishes uses the `npm-publish` environment, so the repository needs an environment with that name, which requires approval.
+
+npm checks the workflow that calls the reusable workflow, so configure the trusted publisher of each package with the file name of your workflow (e.g., `main.yml`), not `publish.yml`, and with the `npm-publish` environment.
+
 ### Publish with OIDC
 
 OIDC is the only supported authentication method. Grant the job that publishes the `id-token: write` permission, and configure each package on npm to trust the workflow. The packages are published with `--provenance` (for public repositories) and `--staged`, so they must be approved on npm before they are published.
