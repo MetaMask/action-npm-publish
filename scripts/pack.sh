@@ -54,11 +54,27 @@ fi
 mkdir -p "$output_directory"
 output_directory="$(cd "$output_directory" && pwd -P)"
 
+# `yarn pack` prints the paths of the files it packs, which come from the build,
+# so workflow commands are turned off while it runs, and a line that starts with
+# `::` is not a command for the runner. They are turned on again before the
+# script exits, even if `yarn pack` fails.
+token="$(openssl rand -hex 16)"
+
 for location in "${locations[@]}"; do
   name="$(jq --raw-output '.name' "$location/package.json")"
   echo "::group::Packing $name"
-  (cd "$location" && yarn pack --out "$output_directory/%s-%v.tgz")
+  echo "::stop-commands::${token}"
+
+  status=0
+  (cd "$location" && yarn pack --out "$output_directory/%s-%v.tgz") || status=$?
+
+  echo "::${token}::"
   echo "::endgroup::"
+
+  if [[ "$status" -ne 0 ]]; then
+    echo "::error::Failed to pack $name."
+    exit "$status"
+  fi
 done
 
 echo "Notice: Packed ${#locations[@]} package(s) to $output_directory."
