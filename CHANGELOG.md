@@ -7,8 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.0.0]
+
+### Uncategorized
+
+- chore: make small reporting tweaks ([#166](https://github.com/MetaMask/action-npm-publish/pull/166))
+- docs(slack): update the Slack section of the README ([#164](https://github.com/MetaMask/action-npm-publish/pull/164))
+- chore(deps): use `actions/upload-artifact@v7` for the dry-run report ([#163](https://github.com/MetaMask/action-npm-publish/pull/163))
+
 ### Added
 
+- feat: add a reusable workflow that builds, packs, and publishes ([#165](https://github.com/MetaMask/action-npm-publish/pull/165))
+- feat(slack): list new packages in the notification ([#167](https://github.com/MetaMask/action-npm-publish/pull/167))
+- feat(slack): redesign the publish notification ([#153](https://github.com/MetaMask/action-npm-publish/pull/153))
 - Add release details and the files in each tarball to the dry run ([#156](https://github.com/MetaMask/action-npm-publish/pull/156))
   - The job summary starts with a link to the pull request, if there is one, and the packages that are released.
   - The job summary shows the checksum and the integrity of each tarball, and the log and the job summary list the files in each tarball, so they can be reviewed before approving the release.
@@ -334,7 +345,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release ([#1](https://github.com/MetaMask/action-npm-publish/pull/1))
 
-[Unreleased]: https://github.com/MetaMask/action-npm-publish/compare/v7.0.0...HEAD
+[Unreleased]: https://github.com/MetaMask/action-npm-publish/compare/v8.0.0...HEAD
+[8.0.0]: https://github.com/MetaMask/action-npm-publish/compare/v7.0.0...v8.0.0
 [7.0.0]: https://github.com/MetaMask/action-npm-publish/compare/v6.5.0...v7.0.0
 [6.5.0]: https://github.com/MetaMask/action-npm-publish/compare/v6.4.0...v6.5.0
 [6.4.0]: https://github.com/MetaMask/action-npm-publish/compare/v6.3.0...v6.4.0
