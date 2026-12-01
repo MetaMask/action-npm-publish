@@ -313,6 +313,12 @@ for tarball in "${tarballs[@]}"; do
   fi
 done
 
+# The new packages are an output of the step as a JSON array, so the Slack
+# message can list them.
+if [[ -n "$GITHUB_OUTPUT" ]]; then
+  echo "new-packages=$(jq --compact-output --null-input '$ARGS.positional' --args "${new_packages[@]}")" >> "$GITHUB_OUTPUT"
+fi
+
 if [[ ${#pending_packages[@]} -gt 0 ]]; then
   report_release "${pending_packages[@]}"
 else

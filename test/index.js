@@ -276,6 +276,29 @@ test('warns about new packages at the top of the job summary', async (tapzero) =
   tapzero.equal(stdout.includes('::warning::'), true);
 });
 
+test('writes the new packages to the step outputs', async (tapzero) => {
+  const directory = await createDirectory();
+  await createTarball(directory, { name: 'a-old', version: '1.0.0' });
+  await createTarball(directory, { name: 'b-new', version: '1.0.0' });
+  const output = path.join(await createDirectory(), 'output');
+
+  const { code } = await run(
+    'publish.sh',
+    {
+      TARBALLS_DIRECTORY: directory,
+      GITHUB_OUTPUT: output,
+      DRY_RUN: 'true',
+      PUBLISH_NPM_TAG: 'latest',
+    },
+    path.join(__dirname, 'fixtures', 'npm-mixed'),
+  );
+
+  const contents = await readFile(output, 'utf8');
+
+  tapzero.equal(code, 0);
+  tapzero.equal(contents, 'new-packages=["b-new@1.0.0"]\n');
+});
+
 test('reports the files that changed since the latest version', async (tapzero) => {
   const directory = await createDirectory();
   await createTarball(directory, { name: 'old-package', version: '1.0.0' });
