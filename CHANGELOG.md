@@ -35,7 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The action no longer performs a dry run when a token or OIDC isn't available. With `dry-run: false`, it fails instead.
 - **BREAKING:** Prefix the Slack inputs with `slack-` ([#157](https://github.com/MetaMask/action-npm-publish/pull/157))
   - `icon-url` is now `slack-icon-url`, `username` is now `slack-username`, `subteam` is now `slack-subteam`, and `channel` is now `slack-channel`. The old names are no longer used, so they are ignored if you still set them.
--  Redesign the publish notification ([#153](https://github.com/MetaMask/action-npm-publish/pull/153), [#159](https://github.com/MetaMask/action-npm-publish/pull/159), [#164](https://github.com/MetaMask/action-npm-publish/pull/164), [#167](https://github.com/MetaMask/action-npm-publish/pull/167))
+- Redesign the publish notification ([#153](https://github.com/MetaMask/action-npm-publish/pull/153), [#159](https://github.com/MetaMask/action-npm-publish/pull/159), [#164](https://github.com/MetaMask/action-npm-publish/pull/164), [#167](https://github.com/MetaMask/action-npm-publish/pull/167))
 - Mention the `@metamask-npm-publishers` group in the Slack message by default ([#159](https://github.com/MetaMask/action-npm-publish/pull/159))
   - `slack-subteam` now defaults to `S042S7RE4AE`. Set it to an empty string to not mention anyone.
 - Compare packages with `npm diff` instead of `pkdiff` in the dry-run report ([#158](https://github.com/MetaMask/action-npm-publish/pull/158))
