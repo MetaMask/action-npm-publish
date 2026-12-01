@@ -147,9 +147,11 @@ runs:
         jq --null-input \
           --arg release "$release" \
           --arg pull_request "$pull_request" \
+          --argjson new_packages "${NEW_PACKAGES:-[]}" \
           --arg mention "$mention" \
           --arg run_url "https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID#summary-$JOB_ID" \
           --arg instructions_url "https://www.notion.so/metamask-consensys/NPM-publishing-with-OIDC-374f86d67d68805583e9f824ff5ff18e#374f86d67d68807da68cf75485fd70d2" \
+          --arg new_package_url "https://app.notion.com/p/metamask-consensys/NPM-publishing-with-OIDC-374f86d67d68805583e9f824ff5ff18e#374f86d67d6880a7918dd47dccf9a7a2" \
           --arg icon_url "$SLACK_ICON_URL" \
           --arg username "$SLACK_USERNAME" \
           --arg channel "$SLACK_CHANNEL" \
@@ -158,7 +160,7 @@ runs:
               text: ":rocket: `\($release)` is awaiting deployment.",
               icon_url: $icon_url,
               username: $username,
-              blocks: [
+              blocks: ([
                 {
                   type: "section",
                   text: {
@@ -172,7 +174,23 @@ runs:
                     type: "mrkdwn",
                     text: "\($mention)This release needs approval on *GitHub*, and then on *npm* before it is published."
                   }
-                },
+                }
+              ]
+              + (
+                if ($new_packages | length) > 0
+                then [
+                  {
+                    type: "section",
+                    text: {
+                      type: "mrkdwn",
+                      text: ":new: *This release includes new packages:* \($new_packages | map("`\(.)`") | join(", "))\nAn npm publisher needs to <\($new_package_url)|create these packages manually> before the release can be published, so it may take a bit longer."
+                    }
+                  }
+                ]
+                else []
+                end
+              )
+              + [
                 {
                   type: "section",
                   text: {
@@ -205,13 +223,14 @@ runs:
                     }
                   ]
                 }
-              ]
+              ])
           }
           | if $channel != "" then .channel = "#\($channel)" else . end
           ' > "$SLACK_PAYLOAD_PATH"
       env:
         GITHUB_TOKEN: ${{ github.token }}
         JOB_ID: ${{ job.check_run_id }}
+        NEW_PACKAGES: ${{ steps.publish.outputs.new-packages }}
         SLACK_SUBTEAM: ${{ inputs.slack-subteam }}
         SLACK_ICON_URL: ${{ inputs.slack-icon-url }}
         SLACK_USERNAME: ${{ inputs.slack-username }}
