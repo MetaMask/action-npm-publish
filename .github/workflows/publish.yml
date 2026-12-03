@@ -32,6 +32,10 @@ on:
         required: false
         type: string
         default: 'latest'
+    outputs:
+      packages:
+        description: 'The packages that were packed, as JSON: `{ "packages": { "<name>": { "name", "path", "version" } } }`. The caller can pass it to `MetaMask/action-publish-release`.'
+        value: ${{ jobs.dry-run.outputs.packages }}
     secrets:
       SLACK_WEBHOOK_URL:
         description: 'The incoming webhook URL to announce the release to Slack. Optional.'
@@ -80,6 +84,7 @@ jobs:
       pull-requests: read
     outputs:
       artifact-id: ${{ steps.dry-run.outputs.artifact-id }}
+      packages: ${{ steps.dry-run.outputs.packages }}
     steps:
       - name: Checkout and setup environment
         uses: MetaMask/action-checkout-and-setup@v3

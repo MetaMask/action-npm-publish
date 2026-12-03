@@ -57,6 +57,8 @@ The workflow has these inputs:
 - **`build-patterns`** _(optional)_. Glob patterns for the files that the build command creates, one per line, relative to the root of the repository (e.g., `packages/*/dist` in a monorepo, or `dist` in a polyrepo). Only the files that match are passed from the build to the dry run. If it is not set, only `node_modules/.yarn-state.yml` is passed.
 - **`npm-tag`** _(optional)_. The npm tag to publish to. Defaults to `latest`.
 
+The workflow has one output, **`packages`**, which is the [`packages` output](#outputs) of the dry run.
+
 The `SLACK_WEBHOOK_URL` secret is optional. The job that publishes uses the `npm-publish` environment, so the repository needs an environment with that name, which requires approval.
 
 npm checks the workflow that calls the reusable workflow, so configure the trusted publisher of each package with the file name of your workflow (e.g., `main.yml`), not `publish.yml`, and with the `npm-publish` environment.
@@ -199,3 +201,17 @@ You can read more about these options in the [API](#api) section below.
 ### Outputs
 
 - **`artifact-id`**. The ID of the artifact that the dry run uploaded the tarballs to. Pass it to the action that publishes, as the `artifact-id` input. Only set with `dry-run: true`.
+
+- **`packages`**. The packages that the dry run packed, as JSON, in the shape that `MetaMask/action-publish-release` uses: an object with a `packages` property, which has an entry for each package, keyed by name, with its `name`, `path` (relative to the root of the repository), and `version`. Only set with `dry-run: true`.
+
+  ```json
+  {
+    "packages": {
+      "@metamask/snaps-cli": {
+        "name": "@metamask/snaps-cli",
+        "path": "packages/cli",
+        "version": "0.19.2"
+      }
+    }
+  }
+  ```
