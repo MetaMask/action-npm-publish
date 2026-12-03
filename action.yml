@@ -41,6 +41,9 @@ outputs:
   artifact-id:
     description: 'The ID of the artifact that the dry run uploaded the tarballs to. Pass it to the action that publishes, as the `artifact-id` input.'
     value: ${{ steps.upload.outputs.artifact-id }}
+  packages:
+    description: 'The packages that the dry run packed, as JSON: `{ "packages": { "<name>": { "name", "path", "version" } } }`. Only set for a dry run.'
+    value: ${{ steps.pack.outputs.packages }}
 
 runs:
   using: 'composite'

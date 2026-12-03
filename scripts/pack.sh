@@ -60,8 +60,19 @@ output_directory="$(cd "$output_directory" && pwd -P)"
 # script exits, even if `yarn pack` fails.
 token="$(openssl rand -hex 16)"
 
+# The packages are an output of the step, keyed by name, in the shape that
+# `MetaMask/action-publish-release` uses.
+packages='{}'
+
 for location in "${locations[@]}"; do
   name="$(jq --raw-output '.name' "$location/package.json")"
+  version="$(jq --raw-output '.version' "$location/package.json")"
+  packages="$(jq --compact-output \
+    --arg name "$name" \
+    --arg path "$location" \
+    --arg version "$version" \
+    '.[$name] = { name: $name, path: $path, version: $version }' <<< "$packages")"
+
   echo "::group::Packing $name"
   echo "::stop-commands::${token}"
 
@@ -76,5 +87,9 @@ for location in "${locations[@]}"; do
     exit "$status"
   fi
 done
+
+if [[ -n "$GITHUB_OUTPUT" ]]; then
+  echo "packages=$(jq --compact-output --null-input --argjson packages "$packages" '{ packages: $packages }')" >> "$GITHUB_OUTPUT"
+fi
 
 echo "Notice: Packed ${#locations[@]} package(s) to $output_directory."
