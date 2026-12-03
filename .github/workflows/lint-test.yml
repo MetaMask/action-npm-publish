@@ -268,9 +268,10 @@ jobs:
           dry-run: true
           base: HEAD^
           artifact-name: dry-run-test
-      - name: Check the tarballs and the artifact ID
+      - name: Check the tarballs, the artifact ID, and the packages
         env:
           ARTIFACT_ID: ${{ steps.dry-run.outputs.artifact-id }}
+          PACKAGES: ${{ steps.dry-run.outputs.packages }}
           DIRECTORY: ${{ runner.temp }}/npm-tarballs
         run: |
           failed=0
@@ -283,6 +284,12 @@ jobs:
 
           if [[ ! "$ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
             echo "::error::Expected an artifact ID, got: ${ARTIFACT_ID}"
+            failed=1
+          fi
+
+          expected='{"packages":{"@select-test/a":{"name":"@select-test/a","path":"packages/a","version":"1.1.0"},"@select-test/d":{"name":"@select-test/d","path":"packages/d","version":"1.0.0"}}}'
+          if ! jq --exit-status --argjson expected "$expected" '. == $expected' <<< "$PACKAGES" > /dev/null; then
+            echo "::error::Unexpected packages: ${PACKAGES}"
             failed=1
           fi
 
