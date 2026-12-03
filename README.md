@@ -171,7 +171,7 @@ The message can be customised with the `slack-icon-url`, `slack-username`, `slac
 
 You can read more about these options in the [API](#api) section below.
 
-![Example Slack announcement](./docs/slack-announcement.png)
+![Example Slack announcement](./docs/assets/slack-announcement.png)
 
 ## API
 
