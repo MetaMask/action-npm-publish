@@ -1,9 +1,10 @@
 # Release process
 
 How a release commit becomes a published npm package, for repositories that
-use the reusable workflow (`.github/workflows/publish.yml`). This is the
-recommended way to use the action. The diagrams go from the jobs, to the steps
-of the action, to the scripts that the steps run.
+use the reusable workflow
+([`.github/workflows/publish.yml`](../.github/workflows/publish.yml)).
+This is the recommended way to use the action. The diagrams go from the jobs, to
+the steps of the action, to the scripts that the steps run.
 
 In the diagrams, rounded boxes are steps, diamonds are conditions, cylinders
 are artifacts, and red nodes are failures.
