@@ -59,7 +59,12 @@ The workflow has these inputs:
 
 The workflow has one output, **`packages`**, which is the [`packages` output](#outputs) of the dry run.
 
-The `SLACK_WEBHOOK_URL` secret is optional. The job that publishes uses the `npm-publish` environment, so the repository needs an environment with that name, which requires approval.
+The workflow has two optional secrets:
+
+- **`BUILD_ENV`**. Secrets for the build command, as a JSON object of strings (e.g., `{"INFURA_KEY": "…"}`). Each entry becomes an environment variable of the build command, and nothing else gets them: not the install, the upload, or the later jobs. Pass it from a single secret (`BUILD_ENV: ${{ secrets.BUILD_ENV }}`), and don't use `secrets: inherit`. Names can be anything that is a valid environment variable name, except `GITHUB_*`, `RUNNER_*`, `ACTIONS_*`, and `INPUT_*`, which are reserved. Values are masked in the log. The build can write the values to the files it creates (e.g., to compile a public key into the package), and the output is not checked for them. The build command, and everything it runs, can read the values, so only use this for secrets that you accept to expose to the code of the repository, and never for publishing credentials.
+- **`SLACK_WEBHOOK_URL`**. The incoming webhook URL to announce the release to Slack.
+
+The job that publishes uses the `npm-publish` environment, so the repository needs an environment with that name, which requires approval.
 
 npm checks the workflow that calls the reusable workflow, so configure the trusted publisher of each package with the file name of your workflow (e.g., `main.yml`), not `publish.yml`, and with the `npm-publish` environment.
 

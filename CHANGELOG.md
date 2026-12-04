@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add the optional `BUILD_ENV` secret to the reusable workflow, to provide secrets to the build command
+  - It is a JSON object of strings. Each entry is an environment variable of the build command only, values are masked, and the names that the runner uses (`GITHUB_*`, `RUNNER_*`, `ACTIONS_*`, and `INPUT_*`) are rejected.
+
 ## [8.0.0]
 
 ### Added

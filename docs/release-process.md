@@ -17,7 +17,7 @@ flowchart TD
 
     subgraph bj ["Job: build (contents: read)"]
         b1("MetaMask/action-checkout-and-setup<br/>is-high-risk-environment, persist-credentials: false<br/>installs dependencies")
-        b2("Build: bash -e -o pipefail -c build-command<br/>skipped if build-command is empty")
+        b2("Build: bash -e -o pipefail -c build-command<br/>skipped if build-command is empty<br/>BUILD_ENV secret exported for this step only")
         b3("actions/upload-artifact<br/>if-no-files-found: error")
         b1 --> b2 --> b3
     end

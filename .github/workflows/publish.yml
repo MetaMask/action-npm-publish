@@ -37,6 +37,9 @@ on:
         description: 'The packages that were packed, as JSON: `{ "packages": { "<name>": { "name", "path", "version" } } }`. The caller can pass it to `MetaMask/action-publish-release`.'
         value: ${{ jobs.dry-run.outputs.packages }}
     secrets:
+      BUILD_ENV:
+        description: 'Secrets for the build command, as a JSON object of strings, e.g., `{"INFURA_KEY": "…"}`. Each entry is an environment variable of the build command only. Optional.'
+        required: false
       SLACK_WEBHOOK_URL:
         description: 'The incoming webhook URL to announce the release to Slack. Optional.'
         required: false
@@ -60,9 +63,42 @@ jobs:
 
       - name: Build
         if: inputs.build-command != ''
-        run: bash -e -o pipefail -c "$BUILD_COMMAND"
+        shell: bash
+        run: |
+          assignments=()
+          if [[ -n "$BUILD_ENV" ]]; then
+            # The names are checked here, with `\A` and `\z`, so a name with a
+            # line break can't be read as two names below.
+            if ! jq -e 'type == "object" and all(.[]; type == "string") and all(keys[]; test("\\A[A-Za-z_][A-Za-z0-9_]*\\z"))' <<< "$BUILD_ENV" > /dev/null 2>&1; then
+              echo "::error::The BUILD_ENV secret must be a JSON object with valid names and string values."
+              exit 1
+            fi
+
+            reserved='^(GITHUB_.*|RUNNER_.*|ACTIONS_.*|INPUT_.*|BUILD_ENV)$'
+
+            keys=$(jq --raw-output 'keys[]' <<< "$BUILD_ENV")
+            while IFS= read -r key; do
+              [[ -z "$key" ]] && continue
+
+              if [[ "$key" =~ $reserved ]]; then
+                echo "::error::\"$key\" in the BUILD_ENV secret is reserved."
+                exit 1
+              fi
+
+              value=$(jq --raw-output --arg key "$key" '.[$key]' <<< "$BUILD_ENV")
+              while IFS= read -r line; do
+                line=${line%$'\r'}
+                [[ -n "$line" ]] && echo "::add-mask::$line"
+              done <<< "$value"
+
+              assignments+=("$key=$value")
+            done <<< "$keys"
+          fi
+
+          env -u BUILD_ENV -u BUILD_COMMAND "${assignments[@]}" "$BASH" -e -o pipefail -c "$BUILD_COMMAND"
         env:
           BUILD_COMMAND: ${{ inputs.build-command }}
+          BUILD_ENV: ${{ secrets.BUILD_ENV }}
 
       - name: Upload build output
         id: upload
