@@ -88,7 +88,11 @@ jobs:
               value=$(jq --raw-output --arg key "$key" '.[$key]' <<< "$BUILD_ENV")
               while IFS= read -r line; do
                 line=${line%$'\r'}
-                [[ -n "$line" ]] && echo "::add-mask::$line"
+                [[ -z "$line" ]] && continue
+
+                line=${line//'%'/'%25'}
+                line=${line//$'\r'/'%0D'}
+                echo "::add-mask::$line"
               done <<< "$value"
 
               assignments+=("$key=$value")
