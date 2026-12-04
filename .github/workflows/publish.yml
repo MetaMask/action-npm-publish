@@ -69,7 +69,7 @@ jobs:
           if [[ -n "$BUILD_ENV" ]]; then
             # The names are checked here, with `\A` and `\z`, so a name with a
             # line break can't be read as two names below.
-            if ! jq -e 'type == "object" and all(.[]; type == "string") and all(keys[]; test("\\A[A-Za-z_][A-Za-z0-9_]*\\z"))' <<< "$BUILD_ENV" > /dev/null 2>&1; then
+            if ! jq -se 'length == 1 and (.[0] | type == "object" and all(.[]; type == "string") and all(keys[]; test("\\A[A-Za-z_][A-Za-z0-9_]*\\z")))' <<< "$BUILD_ENV" > /dev/null 2>&1; then
               echo "::error::The BUILD_ENV secret must be a JSON object with valid names and string values."
               exit 1
             fi
