@@ -7,8 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.1.0]
+
+### Uncategorized
+
+- docs: add flowcharts of the release process ([#169](https://github.com/MetaMask/action-npm-publish/pull/169))
+
 ### Added
 
+- feat: output the published packages from the action and the reusable workflow ([#170](https://github.com/MetaMask/action-npm-publish/pull/170))
 - Add the optional `BUILD_ENV` secret to the reusable workflow, to provide secrets to the build command ([#171](https://github.com/MetaMask/action-npm-publish/pull/171))
   - It is a JSON object of strings. Each entry is an environment variable of the build command only, values are masked, and the names that the runner uses (`GITHUB_*`, `RUNNER_*`, `ACTIONS_*`, and `INPUT_*`) are rejected.
 
@@ -341,7 +348,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release ([#1](https://github.com/MetaMask/action-npm-publish/pull/1))
 
-[Unreleased]: https://github.com/MetaMask/action-npm-publish/compare/v8.0.0...HEAD
+[Unreleased]: https://github.com/MetaMask/action-npm-publish/compare/v8.1.0...HEAD
+[8.1.0]: https://github.com/MetaMask/action-npm-publish/compare/v8.0.0...v8.1.0
 [8.0.0]: https://github.com/MetaMask/action-npm-publish/compare/v7.0.0...v8.0.0
 [7.0.0]: https://github.com/MetaMask/action-npm-publish/compare/v6.5.0...v7.0.0
 [6.5.0]: https://github.com/MetaMask/action-npm-publish/compare/v6.4.0...v6.5.0
