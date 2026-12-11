@@ -133,8 +133,7 @@ for location in "${locations[@]}"; do
   if [[ -f "$location/CHANGELOG.md" ]]; then
     changelog="$(extract_changelog "$location/CHANGELOG.md" "$version")"
     if [[ -n "$changelog" ]]; then
-      file_name="${name#@}"
-      printf '%s\n' "$changelog" > "$output_directory/${file_name//\//-}-${version}.changelog.md"
+      printf '%s\n' "$changelog" > "$output_directory/${name//\//-}-${version}.changelog.md"
     fi
   fi
 done
