@@ -163,6 +163,8 @@ runs:
               text: ":rocket: `\($release)` is awaiting deployment.",
               icon_url: $icon_url,
               username: $username,
+              unfurl_links: false,
+              unfurl_media: false,
               blocks: ([
                 {
                   type: "section",
