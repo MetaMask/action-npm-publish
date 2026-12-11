@@ -336,6 +336,37 @@ test('reports the files that changed since the latest version', async (tapzero) 
   tapzero.equal(diff.includes('+++ b/dist/index.js'), true);
 });
 
+test('reports the changelog entry that the dry run wrote', async (tapzero) => {
+  const directory = await createDirectory();
+  await createTarball(directory, { name: 'old-package', version: '1.0.0' });
+  await writeFile(
+    path.join(directory, 'old-package.changelog.md'),
+    '### Added\n\n- Something new\n',
+  );
+  const summary = path.join(await createDirectory(), 'summary.md');
+
+  const { code } = await run(
+    'publish.sh',
+    {
+      TARBALLS_DIRECTORY: directory,
+      GITHUB_STEP_SUMMARY: summary,
+      DRY_RUN: 'true',
+      PUBLISH_NPM_TAG: 'latest',
+    },
+    getFakeNpm(true),
+  );
+
+  const contents = await readFile(summary, 'utf8');
+
+  tapzero.equal(code, 0);
+  tapzero.equal(
+    contents.includes(
+      '<summary>Changelog</summary>\n\n```markdown\n### Added\n\n- Something new\n```',
+    ),
+    true,
+  );
+});
+
 test('does not compare packages that have not been published before', async (tapzero) => {
   const directory = await createDirectory();
   await createTarball(directory, { name: 'new-package', version: '1.0.0' });

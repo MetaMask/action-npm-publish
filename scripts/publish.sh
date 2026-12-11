@@ -212,6 +212,27 @@ report_changes() {
   fi
 }
 
+# Adds the changelog entry of a package to the job summary, if the dry run
+# wrote one next to the tarball (`<name>-<version>.changelog.md`, see
+# `pack.sh`). It's shown as a code block, so that nothing in it is rendered
+# (e.g., HTML, or mentions), and it's cut off if it's very long, because a job
+# summary can't be larger than 1 MiB.
+report_changelog() {
+  local changelog_path="${1%.tgz}.changelog.md"
+
+  if [[ ! -f "$changelog_path" ]]; then
+    return
+  fi
+
+  local changelog
+  changelog="$(head -c 20000 "$changelog_path")"
+  if [[ "$(wc -c < "$changelog_path")" -gt 20000 ]]; then
+    changelog+=$'\n\n[…cut off]'
+  fi
+
+  add_summary_details "Changelog" "$changelog" markdown
+}
+
 # Prints the contents of a package that is not published, so they can be
 # reviewed: the checksum and integrity of the tarball, and the files in it, to
 # the log and to the job summary.
@@ -254,6 +275,7 @@ report_package() {
 
   add_summary_details "Files (${count})" "$files"
   report_changes "$tarball" "$name" "$version"
+  report_changelog "$tarball"
 }
 
 shopt -s nullglob
