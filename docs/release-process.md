@@ -203,7 +203,7 @@ flowchart TD
 
     subgraph dry ["DRY_RUN: true"]
         r1("report_release: log and job summary<br/>warning for new packages")
-        r2("report_package for each:<br/>checksum, integrity, file list")
+        r2("report_package for each:<br/>checksum, integrity, file list,<br/>changelog entry")
         r3("report_changes: npm diff against<br/>the latest published version<br/>writes name-version.diff")
         r3w("Warning only if the diff fails")
         r1 --> r2 --> r3

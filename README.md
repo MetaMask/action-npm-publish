@@ -150,6 +150,7 @@ In dry run mode, nothing is published. The action packs the packages, uploads th
 
 - The job summary starts with a warning if a package has never been published, because the action can't publish it (see [Initial publish](#initial-publish)). It then has the release details: a link to the pull request, if there is one, and the packages that are released.
 - The job summary shows the checksum and the integrity of each tarball. The log and the job summary list the files in each tarball, and the files that were added, modified, or deleted since the latest published version of the package, compared with `npm diff`.
+- The job summary has the changelog entry of each package, if the package has a `CHANGELOG.md` with a `## [<version>]` (or `## <version>`) section for the released version.
 - The full diffs are uploaded as an artifact (named `<artifact-name>-report`), as a `.diff` file for each package.
 
 OIDC is not necessary, and packages that haven't been published before are allowed. Without a dry run, the action downloads the artifact with the ID in `artifact-id`, and fails if there is no such artifact.
