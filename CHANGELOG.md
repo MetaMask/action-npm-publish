@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.2.0]
+
 ### Added
 
 - Add the changelog entry of each package to the dry run job summary ([#174](https://github.com/MetaMask/action-npm-publish/pull/174))
@@ -14,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rename the `dry-run` job of the reusable workflow to `pack`, and its name to `Pack and dry run` ([#175](https://github.com/MetaMask/action-npm-publish/pull/175))
+
+### Fixed
+
+- fix(slack): disable link unfurling in the approval message ([#173](https://github.com/MetaMask/action-npm-publish/pull/173))
 
 ## [8.1.0]
 
@@ -353,7 +359,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release ([#1](https://github.com/MetaMask/action-npm-publish/pull/1))
 
-[Unreleased]: https://github.com/MetaMask/action-npm-publish/compare/v8.1.0...HEAD
+[Unreleased]: https://github.com/MetaMask/action-npm-publish/compare/v8.2.0...HEAD
+[8.2.0]: https://github.com/MetaMask/action-npm-publish/compare/v8.1.0...v8.2.0
 [8.1.0]: https://github.com/MetaMask/action-npm-publish/compare/v8.0.0...v8.1.0
 [8.0.0]: https://github.com/MetaMask/action-npm-publish/compare/v7.0.0...v8.0.0
 [7.0.0]: https://github.com/MetaMask/action-npm-publish/compare/v6.5.0...v7.0.0
