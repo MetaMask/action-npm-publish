@@ -26,6 +26,47 @@ fi
 
 script_path=$( cd "$(dirname "${BASH_SOURCE[0]}")" ; pwd -P )
 
+# Prints the section of a changelog (`$1`) for a version (`$2`), without the
+# heading. The heading is `## [<version>]`, optionally followed by a date, like
+# the changelogs from `auto-changelog`, or `## <version>`. Prints nothing if
+# there is no such section.
+extract_changelog() {
+  awk -v version="$2" '
+    # A level 2 heading starts a section. If we are already in the section for
+    # the version, this is the next one, so we are done.
+    /^## / {
+      if (in_section) {
+        exit
+      }
+
+      # Get the version from the heading: remove the "## ", the "[" if there is
+      # one, and everything from the "]" or the space after the version (e.g.,
+      # the date).
+      heading = substr($0, 4)
+      sub(/^\[/, "", heading)
+      sub(/[] ].*$/, "", heading)
+
+      if (heading == version) {
+        in_section = 1
+      }
+
+      next
+    }
+
+    # Print the lines in the section, but skip the blank lines before the first
+    # line with content.
+    in_section {
+      if ($0 != "") {
+        has_content = 1
+      }
+
+      if (has_content) {
+        print
+      }
+    }
+  ' "$1"
+}
+
 # shellcheck source=scripts/environment.sh
 source "$script_path/environment.sh"
 
@@ -85,6 +126,15 @@ for location in "${locations[@]}"; do
   if [[ "$status" -ne 0 ]]; then
     echo "::error::Failed to pack $name."
     exit "$status"
+  fi
+
+  # The changelog entry is written next to the tarball, for the report of the
+  # dry run. It's not part of the tarball, and it's not uploaded.
+  if [[ -f "$location/CHANGELOG.md" ]]; then
+    changelog="$(extract_changelog "$location/CHANGELOG.md" "$version")"
+    if [[ -n "$changelog" ]]; then
+      printf '%s\n' "$changelog" > "$output_directory/${name//\//-}-${version}.changelog.md"
+    fi
   fi
 done
 
