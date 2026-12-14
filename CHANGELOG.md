@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Add the changelog entry of each package to the dry run job summary ([#174](https://github.com/MetaMask/action-npm-publish/pull/174))
 
+### Changed
+
+- Rename the `dry-run` job of the reusable workflow to `pack`, and its name to `Pack and dry run` ([#175](https://github.com/MetaMask/action-npm-publish/pull/175))
+
 ## [8.1.0]
 
 ### Added

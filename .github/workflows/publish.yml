@@ -7,7 +7,7 @@ name: Publish to npm
 # 1. `build` installs the dependencies, runs the build command if there is one,
 #    and uploads `node_modules/.yarn-state.yml` and the files that match the
 #    build patterns.
-# 2. `dry-run` checks out the repository without installing anything, restores
+# 2. `pack` checks out the repository without installing anything, restores
 #    only those files from the upload, and runs the action with `dry-run: true`.
 # 3. `publish` runs the action with `dry-run: false` in the `npm-publish`
 #    environment, which must require approval.
@@ -35,7 +35,7 @@ on:
     outputs:
       packages:
         description: 'The packages that were packed, as JSON: `{ "packages": { "<name>": { "name", "path", "version" } } }`. The caller can pass it to `MetaMask/action-publish-release`.'
-        value: ${{ jobs.dry-run.outputs.packages }}
+        value: ${{ jobs.pack.outputs.packages }}
     secrets:
       BUILD_ENV:
         description: 'Secrets for the build command, as a JSON object of strings, e.g., `{"INFURA_KEY": "…"}`. Each entry is an environment variable of the build command only. Optional.'
@@ -115,16 +115,16 @@ jobs:
             node_modules/.yarn-state.yml
             ${{ inputs.build-patterns }}
 
-  dry-run:
-    name: Dry run
+  pack:
+    name: Pack and dry run
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
     outputs:
-      artifact-id: ${{ steps.dry-run.outputs.artifact-id }}
-      packages: ${{ steps.dry-run.outputs.packages }}
+      artifact-id: ${{ steps.pack.outputs.artifact-id }}
+      packages: ${{ steps.pack.outputs.packages }}
     steps:
       - name: Checkout and setup environment
         uses: MetaMask/action-checkout-and-setup@v3
@@ -152,8 +152,8 @@ jobs:
           BUILD_OUTPUT: ${{ runner.temp }}/build-output
           BUILD_PATTERNS: ${{ inputs.build-patterns }}
 
-      - name: Dry run
-        id: dry-run
+      - name: Pack and dry run
+        id: pack
         uses: $/
         with:
           dry-run: true
@@ -161,7 +161,7 @@ jobs:
 
   publish:
     name: Publish
-    needs: dry-run
+    needs: pack
     runs-on: ubuntu-latest
     environment: npm-publish
     permissions:
@@ -174,4 +174,4 @@ jobs:
         with:
           dry-run: false
           npm-tag: ${{ inputs.npm-tag }}
-          artifact-id: ${{ needs.dry-run.outputs.artifact-id }}
+          artifact-id: ${{ needs.pack.outputs.artifact-id }}

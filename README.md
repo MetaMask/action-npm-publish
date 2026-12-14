@@ -77,7 +77,7 @@ npm checks the workflow that calls the reusable workflow, so configure the trust
 
 OIDC is the only supported authentication method. Grant the job that publishes the `id-token: write` permission, and configure each package on npm to trust the workflow. The packages are published with `--provenance` (for public repositories) and `--staged`, so they must be approved on npm before they are published.
 
-The dry run and the publish are separate jobs. Pass the `artifact-id` output of the dry run to the job that publishes:
+Packing (with a dry run) and publishing are separate jobs. Pass the `artifact-id` output of the dry run to the job that publishes:
 
 ```yaml
 jobs:
@@ -103,13 +103,13 @@ jobs:
             node_modules/.yarn-state.yml
             packages/*/dist
 
-  dry-run:
+  pack:
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
-      artifact-id: ${{ steps.dry-run.outputs.artifact-id }}
+      artifact-id: ${{ steps.pack.outputs.artifact-id }}
     steps:
       - uses: MetaMask/action-checkout-and-setup@v3
         with:
@@ -119,13 +119,13 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           artifact-ids: ${{ needs.build.outputs.build-output-id }}
-      - id: dry-run
+      - id: pack
         uses: MetaMask/action-npm-publish@v8
         with:
           dry-run: true
 
   publish:
-    needs: dry-run
+    needs: pack
     runs-on: ubuntu-latest
     environment: npm-publish
     permissions:
@@ -135,7 +135,7 @@ jobs:
       - uses: MetaMask/action-npm-publish@v8
         with:
           dry-run: false
-          artifact-id: ${{ needs.dry-run.outputs.artifact-id }}
+          artifact-id: ${{ needs.pack.outputs.artifact-id }}
 ```
 
 ### Initial publish

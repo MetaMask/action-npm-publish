@@ -24,7 +24,7 @@ flowchart TD
 
     art_build[("build-output<br/>node_modules/.yarn-state.yml<br/>+ files in build-patterns")]
 
-    subgraph dj ["Job: dry-run (contents + pull-requests: read)"]
+    subgraph dj ["Job: pack (contents + pull-requests: read)"]
         d1("action-checkout-and-setup<br/>skip-install: true")
         d2("actions/download-artifact<br/>artifact-ids: build artifact-id")
         d3("Restore build output<br/>cp -R --parents for each pattern")
@@ -238,7 +238,7 @@ flowchart TD
 
 ## Notes
 
-- Only the `build` job runs code from the repository. The `dry-run` and
+- Only the `build` job runs code from the repository. The `pack` and
   `publish` jobs don't install dependencies. The dry run also removes
   lifecycle scripts and ignores the repository's Yarn configuration, and the
   publish job has no checkout.
