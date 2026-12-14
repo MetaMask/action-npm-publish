@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- fix(slack): disable link unfurling in the approval message ([#173](https://github.com/MetaMask/action-npm-publish/pull/173))
+- Disable link unfurling in the Slack approval message ([#173](https://github.com/MetaMask/action-npm-publish/pull/173))
 
 ## [8.1.0]
 
